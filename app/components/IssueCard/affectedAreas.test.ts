@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Station } from '~/types';
-import { getAffectedLineAreas } from './affectedAreas';
+import {
+  getAffectedLineAreas,
+  groupBranchesByDisplayedPath,
+} from './affectedAreas';
 
 const at = '2025-05-25T08:00:00+08:00';
 
@@ -44,6 +47,23 @@ describe('getAffectedLineAreas', () => {
     );
     expect(line.areas).toHaveLength(1);
     expect(line.areas[0].branches).toHaveLength(2);
+  });
+
+  it('groups services sharing a direction while keeping the reverse path', () => {
+    const [line] = getAffectedLineAreas(
+      [
+        { lineId: 'L', branchId: 'west', stationIds: ['C', 'B', 'A'] },
+        { lineId: 'L', branchId: 'west-short', stationIds: ['C', 'B', 'A'] },
+        { lineId: 'L', branchId: 'east', stationIds: ['A', 'B', 'C'] },
+      ],
+      stations,
+      at,
+    );
+    expect(
+      groupBranchesByDisplayedPath(line.areas[0].branches).map((group) =>
+        group.map((branch) => branch.branch.branchId),
+      ),
+    ).toEqual([['west', 'west-short'], ['east']]);
   });
 
   it('groups adjacent facility stations but leaves gaps separate', () => {
