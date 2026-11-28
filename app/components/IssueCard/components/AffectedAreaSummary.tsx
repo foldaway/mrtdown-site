@@ -177,14 +177,15 @@ export const AffectedAreaSummary: React.FC<Props> = ({ issue, interval }) => {
           <Popover.Popup className="z-50 flex max-h-[min(75vh,var(--available-height))] w-[min(28rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-800 shadow-xl outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200">
             <div className="flex shrink-0 items-center justify-between border-gray-200 border-b px-3 py-2.5 dark:border-gray-700">
               <strong className="text-sm">
-                {intl.formatMessage({
-                  id: hasServices
-                    ? 'issue.affected_services_and_stations'
-                    : 'issue.affected_stations',
-                  defaultMessage: hasServices
-                    ? 'Affected services and stations'
-                    : 'Affected stations',
-                })}
+                {hasServices
+                  ? intl.formatMessage({
+                      id: 'issue.affected_services_and_stations',
+                      defaultMessage: 'Affected services and stations',
+                    })
+                  : intl.formatMessage({
+                      id: 'issue.affected_stations',
+                      defaultMessage: 'Affected stations',
+                    })}
               </strong>
               <Popover.Close
                 aria-label={intl.formatMessage({
