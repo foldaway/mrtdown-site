@@ -13,10 +13,11 @@ interface Props {
   stations: Record<string, Station>;
   referenceAt: string;
   schematic: boolean;
+  showDivider: boolean;
 }
 
 export const AffectedStationList: React.FC<Props> = (props) => {
-  const { branch, line, stations, referenceAt, schematic } = props;
+  const { branch, line, stations, referenceAt, schematic, showDivider } = props;
   const intl = useIntl();
 
   if (branch.stationIds.length === 0) {
@@ -54,13 +55,11 @@ export const AffectedStationList: React.FC<Props> = (props) => {
 
   return (
     <ol
-      className={classNames(
-        'border-gray-200 border-t px-3 dark:border-gray-700',
-        {
-          'space-y-1 py-2': !schematic,
-          'py-1.5': schematic,
-        },
-      )}
+      className={classNames('px-3', {
+        'border-gray-200 border-t dark:border-gray-700': showDivider,
+        'space-y-1 py-2': !schematic,
+        'py-1.5': schematic,
+      })}
     >
       {rows.map(({ stationId, station, memberships, index }) => (
         <li

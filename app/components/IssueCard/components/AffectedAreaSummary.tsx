@@ -12,6 +12,7 @@ import type { Issue, IssueInterval, Station } from '~/types';
 import {
   type AffectedArea,
   getAffectedLineAreas,
+  groupBranchesByDisplayedPath,
   type ResolvedAffectedBranch,
 } from '../affectedAreas';
 import { AffectedStationList } from './AffectedStationList';
@@ -66,7 +67,10 @@ function areaLabel(
   }
   const first = area.branches[0];
   if (area.branches.length === 1) return branchLabel(first, stations, locale);
-  if (area.branches.every((branch) => !branch.isLoop)) {
+  if (
+    area.branches.every((branch) => !branch.isLoop) &&
+    groupBranchesByDisplayedPath(area.branches).length > 1
+  ) {
     const range = stationRange(first.stationIds, stations, locale);
     if (range?.includes(' → ')) return range.replace(' → ', ' ↔ ');
   }
@@ -106,6 +110,9 @@ export const AffectedAreaSummary: React.FC<Props> = ({ issue, interval }) => {
     referenceAt,
   );
   if (areas.length === 0) return null;
+  const hasServices = areas.some((lineArea) =>
+    lineArea.areas.some((area) => area.kind === 'service-path'),
+  );
 
   return (
     <Popover.Root>
@@ -171,8 +178,12 @@ export const AffectedAreaSummary: React.FC<Props> = ({ issue, interval }) => {
             <div className="flex shrink-0 items-center justify-between border-gray-200 border-b px-3 py-2.5 dark:border-gray-700">
               <strong className="text-sm">
                 {intl.formatMessage({
-                  id: 'issue.affected_services_and_stations',
-                  defaultMessage: 'Affected services and stations',
+                  id: hasServices
+                    ? 'issue.affected_services_and_stations'
+                    : 'issue.affected_stations',
+                  defaultMessage: hasServices
+                    ? 'Affected services and stations'
+                    : 'Affected stations',
                 })}
               </strong>
               <Popover.Close
@@ -189,6 +200,16 @@ export const AffectedAreaSummary: React.FC<Props> = ({ issue, interval }) => {
               {areas.map(({ lineId, areas: lineAreas }) => {
                 const line = lines[lineId];
                 if (line == null) return null;
+                const serviceAreas = lineAreas.filter(
+                  (area) => area.kind === 'service-path',
+                );
+                const pointAreas = lineAreas.filter(
+                  (area) => area.kind === 'station-points',
+                );
+                const pointBranch = pointAreas[0]?.branches[0];
+                const pointStationIds = [
+                  ...new Set(pointAreas.flatMap((area) => area.stationIds)),
+                ];
                 return (
                   <section key={lineId}>
                     <Link
@@ -205,53 +226,92 @@ export const AffectedAreaSummary: React.FC<Props> = ({ issue, interval }) => {
                       {getLocalizedTranslation(line.name, intl.locale)}
                     </Link>
                     <div className="space-y-1.5">
-                      {lineAreas.flatMap((area) => {
-                        const branches =
-                          area.kind === 'station-points'
-                            ? [
-                                {
-                                  ...area.branches[0],
-                                  stationIds: area.stationIds,
-                                },
-                              ]
-                            : area.branches;
-                        return branches.map((branch) => (
-                          <details
-                            key={`${branch.branch.branchId}:${branch.stretchIndex}`}
-                            className="group rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/30"
-                          >
-                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-medium text-xs marker:hidden">
-                              <span>
-                                {area.kind === 'station-points'
-                                  ? areaLabel(area, stations, intl.locale)
-                                  : (branchLabel(
+                      {serviceAreas.flatMap((area) => {
+                        const groups = groupBranchesByDisplayedPath(
+                          area.branches,
+                        );
+                        const labels = groups.map(([branch]) =>
+                          branchLabel(branch, stations, intl.locale),
+                        );
+                        return groups.map((group, index) => {
+                          const branch = group[0];
+                          const serviceNames = [
+                            ...new Set(
+                              group
+                                .map((item) => item.branch.serviceName)
+                                .filter((name) => name != null)
+                                .map((name) =>
+                                  getLocalizedTranslation(name, intl.locale),
+                                ),
+                            ),
+                          ];
+                          return (
+                            <details
+                              key={group
+                                .map(
+                                  (item) =>
+                                    `${item.branch.branchId}:${item.stretchIndex}`,
+                                )
+                                .join('|')}
+                              className="group rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/30"
+                            >
+                              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-medium text-xs marker:hidden">
+                                <span className="min-w-0">
+                                  <span className="block">
+                                    {branchLabel(
                                       branch,
                                       stations,
                                       intl.locale,
                                     ) ??
-                                    intl.formatMessage({
-                                      id: 'issue.affected_stations',
-                                      defaultMessage: 'Affected stations',
-                                    }))}
-                              </span>
-                              <ChevronDownIcon
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0 text-gray-400 group-open:rotate-180"
+                                      intl.formatMessage({
+                                        id: 'issue.affected_stations',
+                                        defaultMessage: 'Affected stations',
+                                      })}
+                                  </span>
+                                  {(group.length > 1 ||
+                                    labels.some(
+                                      (label, otherIndex) =>
+                                        otherIndex !== index &&
+                                        label === labels[index],
+                                    )) &&
+                                    serviceNames.length > 0 && (
+                                      <span className="block font-normal text-gray-500 dark:text-gray-400">
+                                        {serviceNames.join(' · ')}
+                                      </span>
+                                    )}
+                                </span>
+                                <ChevronDownIcon
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-gray-400 group-open:rotate-180"
+                                />
+                              </summary>
+                              <AffectedStationList
+                                branch={branch}
+                                line={line}
+                                stations={stations}
+                                referenceAt={referenceAt}
+                                schematic={branch.coverage !== 'unknown'}
+                                showDivider
                               />
-                            </summary>
-                            <AffectedStationList
-                              branch={branch}
-                              line={line}
-                              stations={stations}
-                              referenceAt={referenceAt}
-                              schematic={
-                                area.kind === 'service-path' &&
-                                branch.coverage !== 'unknown'
-                              }
-                            />
-                          </details>
-                        ));
+                            </details>
+                          );
+                        });
                       })}
+                      {pointBranch != null && (
+                        <div className="rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/30">
+                          <AffectedStationList
+                            branch={{
+                              ...pointBranch,
+                              stationIds: pointStationIds,
+                            }}
+                            line={line}
+                            stations={stations}
+                            referenceAt={referenceAt}
+                            schematic={false}
+                            showDivider={false}
+                          />
+                        </div>
+                      )}
                     </div>
                   </section>
                 );

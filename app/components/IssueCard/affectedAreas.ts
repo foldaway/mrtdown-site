@@ -21,6 +21,30 @@ export type AffectedArea = {
 
 export type AffectedLineArea = { lineId: string; areas: AffectedArea[] };
 
+export function groupBranchesByDisplayedPath(
+  branches: readonly ResolvedAffectedBranch[],
+): ResolvedAffectedBranch[][] {
+  const groups: ResolvedAffectedBranch[][] = [];
+  for (const branch of branches) {
+    const match =
+      !branch.isLoop && branch.coverage !== 'unknown'
+        ? groups.find(
+            ([first]) =>
+              first != null &&
+              !first.isLoop &&
+              first.coverage !== 'unknown' &&
+              first.stationIds.length === branch.stationIds.length &&
+              first.stationIds.every(
+                (id, index) => id === branch.stationIds[index],
+              ),
+          )
+        : undefined;
+    if (match == null) groups.push([branch]);
+    else match.push(branch);
+  }
+  return groups;
+}
+
 function resolveBranch(
   branch: IssueAffectedBranch,
   stations: Record<string, StationTopology>,
