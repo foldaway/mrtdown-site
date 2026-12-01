@@ -8,9 +8,9 @@ import {
   decodeSnapshotPayload,
   encodeSnapshotPayload,
   snapshotDigest,
+  type SnapshotLimits,
 } from './snapshotPayload.server';
 
-const MAX_ENCODED_BYTES = DEFAULT_SNAPSHOT_LIMITS.encodedBytes;
 const PREVIOUS_RETENTION_SECONDS = 24 * 60 * 60;
 const MAX_HEAD_BYTES = 2048;
 const HeadSchema = z.object({
@@ -83,6 +83,7 @@ export function createPublishedSnapshotStore<T>(
   connect: () => Promise<SnapshotRedis>,
   namespace: SnapshotNamespace,
   parseInputs: (value: unknown) => T,
+  limits: SnapshotLimits = DEFAULT_SNAPSHOT_LIMITS,
 ) {
   const prefix = () => getSnapshotKeyPrefix(namespace);
   let memo: { key: string; inputs: T } | undefined;
@@ -102,13 +103,14 @@ export function createPublishedSnapshotStore<T>(
   async function loadPayload(key: string, hash: string): Promise<Payload> {
     const load = ++nextLoad;
     const redis = await connect();
-    const encoded = await redis.getrange(key, 0, MAX_ENCODED_BYTES);
-    if (!encoded || Buffer.byteLength(encoded) > MAX_ENCODED_BYTES) return null;
+    const encoded = await redis.getrange(key, 0, limits.encodedBytes);
+    if (!encoded || Buffer.byteLength(encoded) > limits.encodedBytes)
+      return null;
     if (snapshotDigest(encoded) !== hash) return null;
     const inputs =
       memo?.key === key
         ? memo.inputs
-        : decodeSnapshotPayload(encoded, hash, parseInputs);
+        : decodeSnapshotPayload(encoded, hash, parseInputs, limits);
     // A delayed old publication must not evict a more recently loaded memo.
     if (load >= memoLoad) {
       memo = { key, inputs };
@@ -175,6 +177,7 @@ export function createPublishedSnapshotStore<T>(
     const { encoded, sha256, bytes } = encodeSnapshotPayload(
       inputs,
       parseInputs,
+      limits,
     );
     const next = HeadSchema.parse({
       version: 1,

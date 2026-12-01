@@ -367,7 +367,7 @@ retained admission chain and rejects incomplete projections for current topology
 
 The bounded atomic store under `mrtdown:{<tier>:arrival-inputs:v1}` keeps active
 data persistent. Bounds are 100 retained versions/projection headers, 10,000 day
-rows, 100,000 scope rows, 4 MiB encoded and 24 MiB expanded JSON. A violation
+rows, 200,000 scope rows, 8 MiB encoded and 40 MiB expanded JSON. A violation
 fails publication and preserves the preceding head; inputs are never truncated.
 
 Missing or invalid metadata forces SQL repair even when the range checkpoint

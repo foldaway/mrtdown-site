@@ -14,6 +14,7 @@ import {
 import {
   MAX_ARRIVAL_DAY_ROWS,
   MAX_ARRIVAL_SCOPE_ROWS,
+  MAX_ARRIVAL_SERVICE_REVISION_ROWS,
   MAX_ARRIVAL_VERSIONS,
   parseArrivalInputs,
 } from './arrivalInputs';
@@ -103,7 +104,7 @@ export async function readArrivalInputs(tx: AppDbTransaction) {
       asc(serviceRevisionsTable.service_id),
       asc(serviceRevisionsTable.id),
     )
-    .limit(MAX_ARRIVAL_SCOPE_ROWS + 1);
+    .limit(MAX_ARRIVAL_SERVICE_REVISION_ROWS + 1);
   return parseArrivalInputs({
     serviceRevisionRecency: serviceRevisionRecency.map((row) => ({
       ...row,
