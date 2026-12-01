@@ -22,9 +22,10 @@ import {
 } from './scheduledTimetableSelection';
 import type { IndexedTimetableScope } from './withSelectedScheduledTimetable';
 
-export const MAX_ARRIVAL_SCOPE_ROWS = 100_000;
+export const MAX_ARRIVAL_SCOPE_ROWS = 200_000;
 export const MAX_ARRIVAL_DAY_ROWS = 10_000;
 export const MAX_ARRIVAL_VERSIONS = 100;
+export const MAX_ARRIVAL_SERVICE_REVISION_ROWS = 100_000;
 const id = z.string().min(1);
 const date = z.iso.date();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -132,7 +133,7 @@ const inputsSchema = z.object({
         updatedAt: z.iso.datetime({ offset: true }),
       }),
     )
-    .max(MAX_ARRIVAL_SCOPE_ROWS),
+    .max(MAX_ARRIVAL_SERVICE_REVISION_ROWS),
   stationNames: z.array(z.object({ id, name: TranslationsSchema })),
   serviceNames: z.array(z.object({ id, name: TranslationsSchema })),
 });

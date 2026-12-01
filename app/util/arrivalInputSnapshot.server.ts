@@ -10,6 +10,7 @@ export const arrivalInputSnapshotStore = createPublishedSnapshotStore(
   getPageProfileRedis,
   'arrival-inputs',
   parseArrivalInputs,
+  { encodedBytes: 8 * 1024 * 1024, jsonBytes: 40 * 1024 * 1024 },
 );
 
 export async function publishArrivalInputSnapshot(fingerprint?: string) {

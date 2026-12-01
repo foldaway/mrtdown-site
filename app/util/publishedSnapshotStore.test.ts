@@ -48,6 +48,46 @@ function fixture() {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('concurrent published snapshot reads', () => {
+  it('uses a store-specific size limit for publication and cold reads', async () => {
+    const large = { rows: [{ id: 'x'.repeat(256) }] };
+    const limits = { encodedBytes: 1024, jsonBytes: 1024 };
+    const payload = encodeSnapshotPayload(large, schema.parse, limits);
+    const redis = {
+      getrange: vi.fn(async () => payload.encoded),
+      getrangeBuffer: vi.fn(async () => makeHead(payload.sha256)),
+      set: vi.fn(),
+      eval: vi.fn(async () => 1),
+      del: vi.fn(),
+    };
+    const connect = async () => redis;
+    const narrow = createPublishedSnapshotStore(
+      connect,
+      'station-profiles',
+      schema.parse,
+      { encodedBytes: 1024, jsonBytes: 64 },
+    );
+    await expect(
+      narrow.publish(Buffer.alloc(0), large, 'first', 'a'.repeat(64)),
+    ).rejects.toThrow('Snapshot exceeds JSON limit');
+
+    const wide = createPublishedSnapshotStore(
+      connect,
+      'station-profiles',
+      schema.parse,
+      limits,
+    );
+    expect((await wide.read())?.inputs).toEqual(large);
+    expect(redis.getrange).toHaveBeenCalledWith(
+      expect.any(String),
+      0,
+      limits.encodedBytes,
+    );
+    expect(
+      (await wide.publish(Buffer.alloc(0), large, 'first', 'a'.repeat(64)))
+        .bytes,
+    ).toBe(payload.bytes);
+  });
+
   it('checks each head but shares one cold fetch/decode and isolates caller copies', async () => {
     const { redis, parse, store } = fixture();
     const payload = Promise.withResolvers<string>();
