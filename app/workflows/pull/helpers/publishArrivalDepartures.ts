@@ -127,7 +127,7 @@ export async function publishArrivalDepartures(
       throw new Error('Arrival metadata changed during departure publication');
     return db.transaction(
       async (tx) => {
-        await tx.execute(sql`SET LOCAL statement_timeout = '15s'`);
+        await tx.execute(sql`SET LOCAL statement_timeout = '90s'`);
         // Compilation is expensive for these one-off aggregates on small computes.
         await tx.execute(sql`SET LOCAL jit = off`);
         await assertPullWorkflowLease(tx, owner);
