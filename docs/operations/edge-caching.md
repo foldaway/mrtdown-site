@@ -379,6 +379,8 @@ completion. Check `arrival_inputs_published` and cold validated reads after repa
 Compact station/projection partitions retain explicit dates, shared memberships,
 platforms, unknown timing and overnight offsets. New or damaged partitions publish
 in separate durable steps; unchanged completed projections reuse verified hashes.
+Each partition's read-only SQL query has a 90-second statement timeout so large
+station aggregates can finish before the workflow retries them.
 The atomic manifest binds departures to the exact arrival metadata digest.
 Purge and checkpoint completion follow activation.
 
