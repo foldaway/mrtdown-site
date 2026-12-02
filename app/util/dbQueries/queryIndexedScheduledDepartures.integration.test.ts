@@ -481,13 +481,14 @@ describe.skipIf(!url)('indexed departure window', () => {
         const prepared = spy.mock.calls[0][0];
         spy.mockImplementation(prepare);
         await publishArrivalDepartures(run, owner, fingerprint);
+        // A failed batch retries its earlier content-addressed preparations.
         expect(
           spy.mock.calls.filter(
             ([part]) =>
               part.projectionId === prepared.projectionId &&
               part.stationId === prepared.stationId,
           ),
-        ).toHaveLength(1);
+        ).toHaveLength(2);
         let published = await arrivalDepartureStore.manifest.read();
         if (!published) throw Error('Missing departure manifest');
         expect(await arrivalDepartureStore.ready(published)).toBe(true);

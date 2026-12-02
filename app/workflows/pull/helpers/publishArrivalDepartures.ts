@@ -21,6 +21,8 @@ import { assertPullWorkflowLease } from './workflowLease';
 type RunStep = <T>(name: string, callback: () => Promise<T>) => Promise<T>;
 type Projection = ArrivalInputs['projections'][number];
 const MAX_PUBLICATION_PLAN_BYTES = 256 * 1024;
+// At most 32 publication steps for the supported 1,000 partitions.
+const PARTITIONS_PER_STEP = 32;
 
 /** Step results contain only identities and hashes, never departure payloads. */
 export async function publishArrivalDepartures(
@@ -176,28 +178,57 @@ export async function publishArrivalDepartures(
   const refs: DeparturePartitionRef[] = [];
   const projectionsById = new Map(plan.projections.map((row) => [row.id, row]));
   let partitionBytes = 0;
-  for (let i = 0; i < plan.partitions.length; i++) {
-    const identity = plan.partitions[i];
-    let ref =
+  for (
+    let start = 0;
+    start < plan.partitions.length;
+    start += PARTITIONS_PER_STEP
+  ) {
+    const batch = plan.partitions.slice(start, start + PARTITIONS_PER_STEP);
+    const reused = batch.map((identity) =>
       identity.reuseIndex === undefined
         ? undefined
-        : plan.previous[identity.reuseIndex];
-    if (!ref) {
-      ref = await run(`publish-arrival-departure-${i}`, async () => {
-        const projection = projectionsById.get(identity.projectionId);
-        if (!projection)
-          throw new Error('Departure projection missing from plan');
-        const partition = await withPublicationSnapshot([projection], (tx) =>
-          readDeparturePartition(tx, identity, projection.projectorVersion),
+        : plan.previous[identity.reuseIndex],
+    );
+    const batchRefs = reused.every((ref) => ref !== undefined)
+      ? (reused as DeparturePartitionRef[])
+      : await run(
+          `publish-arrival-departures-${start / PARTITIONS_PER_STEP}`,
+          async () => {
+            const prepared: DeparturePartitionRef[] = [];
+            let batchBytes = 0;
+            for (let i = 0; i < batch.length; i++) {
+              const identity = batch[i];
+              let ref = reused[i];
+              if (!ref) {
+                const projection = projectionsById.get(identity.projectionId);
+                if (!projection)
+                  throw new Error('Departure projection missing from plan');
+                const partition = await withPublicationSnapshot(
+                  [projection],
+                  (tx) =>
+                    readDeparturePartition(
+                      tx,
+                      identity,
+                      projection.projectorVersion,
+                    ),
+                );
+                ref = await arrivalDepartureStore.prepare(
+                  partition,
+                  MAX_DEPARTURE_TOTAL_BYTES - partitionBytes - batchBytes,
+                );
+              }
+              batchBytes += ref.bytes;
+              if (partitionBytes + batchBytes > MAX_DEPARTURE_TOTAL_BYTES)
+                throw new Error(
+                  'Departure publication exceeds total Redis limit',
+                );
+              prepared.push(ref);
+            }
+            return prepared;
+          },
         );
-        return arrivalDepartureStore.prepare(
-          partition,
-          MAX_DEPARTURE_TOTAL_BYTES - partitionBytes,
-        );
-      });
-    }
-    refs.push(ref);
-    partitionBytes += ref.bytes;
+    refs.push(...batchRefs);
+    partitionBytes += batchRefs.reduce((sum, ref) => sum + ref.bytes, 0);
     if (partitionBytes > MAX_DEPARTURE_TOTAL_BYTES)
       throw new Error('Departure publication exceeds total Redis limit');
   }
