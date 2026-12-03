@@ -18,6 +18,7 @@ type ScheduledArrivalStatusProps = {
   data: ScheduledResponse;
   heading: ReactNode;
   reportButton?: ReactNode;
+  loading?: boolean;
   lineColor: string;
   now: number | null;
   departureServices?: ReadonlyMap<ScheduledDeparture, ArrivalTiming[]>;
@@ -27,6 +28,7 @@ export function ScheduledArrivalStatus({
   data,
   heading,
   reportButton,
+  loading,
   lineColor,
   now,
   departureServices,
@@ -54,7 +56,11 @@ export function ScheduledArrivalStatus({
         lineColor={lineColor}
         platformLabels={[]}
       >
-        <ArrivalTimingDisplay reportButton={reportButton}>
+        <ArrivalTimingDisplay
+          hasPreviousData
+          loading={loading}
+          reportButton={reportButton}
+        >
           <NoArrivalTimes
             elapsed={data.timings.some(
               ({ departures }) => departures.length > 0,
@@ -87,6 +93,8 @@ export function ScheduledArrivalStatus({
               ]}
             >
               <ArrivalTimingDisplay
+                hasPreviousData
+                loading={loading && timing === firstTimedGroup}
                 reportButton={timing === firstTimedGroup ? reportButton : null}
               >
                 {departures.length > 0 ? (

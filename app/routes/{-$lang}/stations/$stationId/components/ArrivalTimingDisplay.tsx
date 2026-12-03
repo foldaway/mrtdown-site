@@ -1,19 +1,44 @@
+import { ArrowPathIcon } from '@heroicons/react/20/solid';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 type ArrivalTimingDisplayProps = {
-  children: ReactNode;
+  children?: ReactNode;
+  loading?: boolean;
+  hasPreviousData?: boolean;
   reportButton?: ReactNode;
 };
 
 export function ArrivalTimingDisplay({
   children,
+  loading,
+  hasPreviousData,
   reportButton,
 }: ArrivalTimingDisplayProps) {
   return (
     <div className="flex min-h-10 flex-col items-stretch justify-center gap-x-2 rounded-lg bg-gray-50 px-2 text-start ring-1 ring-gray-200/80 ring-inset sm:flex-row dark:bg-gray-900/45 dark:ring-white/10">
-      <div className="flex w-full min-w-0 flex-col justify-center sm:w-auto sm:flex-1">
-        {children}
+      <div className="flex min-w-0 flex-1 items-stretch gap-x-2">
+        {loading && (
+          <output className="flex shrink-0 items-center text-gray-500 dark:text-gray-400">
+            <ArrowPathIcon aria-hidden={true} className="size-4 animate-spin" />
+            <span className="sr-only">
+              {hasPreviousData ? (
+                <FormattedMessage
+                  id="station.arrivals.refreshing"
+                  defaultMessage="Refreshing arrivals… Showing the last known response."
+                />
+              ) : (
+                <FormattedMessage
+                  id="station.arrivals.loading"
+                  defaultMessage="Checking timetable…"
+                />
+              )}
+            </span>
+          </output>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col justify-center">
+          {children}
+        </div>
       </div>
       {reportButton && (
         <div className="flex shrink-0 items-center pb-1 sm:py-1.5">
