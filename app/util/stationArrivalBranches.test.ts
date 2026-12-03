@@ -40,6 +40,50 @@ describe('loop arrival direction labels', () => {
     ]);
   });
 
+  it('shows the loop waypoint only on South View outbound platform 2', () => {
+    const southViewPath = [
+      'CCK',
+      'SHV',
+      'KTH',
+      'TKW',
+      'PNX',
+      'BKP',
+      'SNJ',
+      'PTR',
+      'BKP',
+      'PNX',
+      'TKW',
+      'KTH',
+      'SHV',
+      'CCK',
+    ].map((stationId) => ({ stationId }));
+    expect(loopPlatformViaStations(southViewPath, 'BPLRT_A', 'SHV')).toEqual([
+      { platformId: 'SHV_BPLRT_2', stationId: 'SNJ' },
+    ]);
+    expect(
+      loopPlatformViaStations(
+        southViewPath.map((entry) =>
+          entry.stationId === 'SNJ'
+            ? { stationId: 'PTR' }
+            : entry.stationId === 'PTR'
+              ? { stationId: 'SNJ' }
+              : entry,
+        ),
+        'BPLRT_B',
+        'SHV',
+      ),
+    ).toEqual([{ platformId: 'SHV_BPLRT_2', stationId: 'PTR' }]);
+    expect(
+      loopPlatformViaStations(southViewPath.slice(2), 'BPLRT_A', 'SHV'),
+    ).toEqual([]);
+    expect(
+      loopPlatformViaStations(southViewPath, 'other-service', 'SHV'),
+    ).toEqual([]);
+    expect(loopPlatformViaStations(southViewPath, 'BPLRT_B', 'SHV')).toEqual(
+      [],
+    );
+  });
+
   it('does not apply the allocation to unknown or changed routes', () => {
     expect(loopPlatformViaStations(path, 'other-service', 'BKP')).toEqual([]);
     expect(loopPlatformViaStations(path, 'BPLRT_A', 'PNX')).toEqual([]);

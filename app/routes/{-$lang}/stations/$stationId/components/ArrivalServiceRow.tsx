@@ -8,6 +8,7 @@ type ArrivalServiceRowProps = {
   lineColor: string;
   platformLabels: string[];
   alternativePlatforms?: boolean;
+  stackOnMobile?: boolean;
 };
 
 export function ArrivalServiceRow({
@@ -16,12 +17,15 @@ export function ArrivalServiceRow({
   lineColor,
   platformLabels,
   alternativePlatforms,
+  stackOnMobile,
 }: ArrivalServiceRowProps) {
   return (
     <div
       className={
         children != null
-          ? 'grid grid-cols-[minmax(0,1fr)_minmax(8.25rem,44%)] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)] sm:gap-x-4'
+          ? stackOnMobile
+            ? 'grid grid-cols-1 items-center gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)] sm:gap-x-4'
+            : 'grid grid-cols-[minmax(0,1fr)_minmax(8.25rem,44%)] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)] sm:gap-x-4'
           : undefined
       }
     >
@@ -50,7 +54,7 @@ export function ArrivalServiceRow({
         </div>
       </div>
       {children != null && (
-        <div className="wrap-break-word flex min-h-10 min-w-0 flex-col justify-center text-end">
+        <div className="wrap-break-word flex min-h-10 w-full min-w-0 flex-col justify-center text-end">
           {children}
         </div>
       )}

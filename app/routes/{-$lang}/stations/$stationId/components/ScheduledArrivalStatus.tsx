@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { FormattedMessage, type IntlShape, useIntl } from 'react-intl';
 import { getLocalizedTranslation } from '~/helpers/getLocalizedTranslation';
 import type { StationArrivalsV2 } from '~/util/stationArrivalsV2';
+import { ArrivalMarkerBadge, arrivalMarkerKey } from './ArrivalMarkerBadge';
 import { ArrivalServiceRow } from './ArrivalServiceRow';
 import {
   ArrivalTimeValue,
@@ -13,6 +14,11 @@ import type { ArrivalTiming } from './stationGuide.types';
 type ScheduledResponse = Extract<StationArrivalsV2, { source: 'scheduled' }>;
 type ScheduledDeparture =
   ScheduledResponse['timings'][number]['departures'][number];
+type ArrivalMarker = {
+  key: string;
+  number: number;
+  accessibleLabel: string;
+};
 
 type ScheduledArrivalStatusProps = {
   data: ScheduledResponse;
@@ -22,6 +28,8 @@ type ScheduledArrivalStatusProps = {
   lineColor: string;
   now: number | null;
   departureServices?: ReadonlyMap<ScheduledDeparture, ArrivalTiming[]>;
+  services?: ArrivalTiming[];
+  stackOnMobile?: boolean;
 };
 
 export function ScheduledArrivalStatus({
@@ -32,7 +40,10 @@ export function ScheduledArrivalStatus({
   lineColor,
   now,
   departureServices,
+  services = [],
+  stackOnMobile,
 }: ScheduledArrivalStatusProps) {
+  const intl = useIntl();
   // A fresh response can be newer than the last sampled client clock.
   const emptyWindow =
     data.coverage.complete &&
@@ -55,9 +66,11 @@ export function ScheduledArrivalStatus({
         heading={heading}
         lineColor={lineColor}
         platformLabels={[]}
+        stackOnMobile={stackOnMobile}
       >
         <ArrivalTimingDisplay
           hasPreviousData
+          inlineReport={stackOnMobile}
           loading={loading}
           reportButton={reportButton}
         >
@@ -79,6 +92,12 @@ export function ScheduledArrivalStatus({
     <div className="space-y-1">
       {timings.map((timing, index) => {
         const departures = timing.departures.slice(0, 3);
+        const markers = buildDepartureMarkers(
+          departures,
+          departureServices,
+          services,
+          intl.locale,
+        );
         return (
           <div
             className="border-gray-200 dark:border-gray-700 [&+&]:border-t [&+&]:pt-1"
@@ -91,9 +110,11 @@ export function ScheduledArrivalStatus({
               platformLabels={[
                 ...new Set(timing.platforms.map(({ label }) => label)),
               ]}
+              stackOnMobile={stackOnMobile}
             >
               <ArrivalTimingDisplay
                 hasPreviousData
+                inlineReport={stackOnMobile}
                 loading={loading && timing === firstTimedGroup}
                 reportButton={timing === firstTimedGroup ? reportButton : null}
               >
@@ -117,10 +138,10 @@ export function ScheduledArrivalStatus({
                         <DepartureTime
                           departure={departure}
                           following={index > 0}
-                          key={JSON.stringify(departure)}
+                          key={JSON.stringify([departure, index])}
                           now={now}
                           showUnit={index === departures.length - 1}
-                          services={departureServices?.get(departure)}
+                          markers={markers[index]}
                         />
                       ))}
                     </div>
@@ -145,7 +166,7 @@ type DepartureTimeProps = {
   following?: boolean;
   now: number | null;
   showUnit: boolean;
-  services?: ArrivalTiming[];
+  markers: ArrivalMarker[];
 };
 
 function DepartureTime({
@@ -153,17 +174,9 @@ function DepartureTime({
   following,
   now,
   showUnit,
-  services,
+  markers,
 }: DepartureTimeProps) {
   const intl = useIntl();
-  const serviceNames = services?.map(({ serviceName }) =>
-    getLocalizedTranslation(serviceName, intl.locale),
-  );
-  const serviceLabels = services?.map(({ serviceId }, index) => {
-    if (serviceId === 'BPLRT_A') return 'A';
-    if (serviceId === 'BPLRT_B') return 'B';
-    return serviceNames?.[index];
-  });
   const duration =
     now == null
       ? null
@@ -184,22 +197,25 @@ function DepartureTime({
       {duration ?? clock}
     </ArrivalTimeValue>
   );
-  const value = services ? (
-    <span className="flex min-w-0 flex-col items-center">
-      {timeValue}
-      <span
-        className="text-[9px] text-gray-500 leading-tight dark:text-gray-400"
-        title={intl.formatList(serviceNames ?? [], { type: 'conjunction' })}
-      >
-        <span aria-hidden="true">{serviceLabels?.join(' / ')}</span>
-        <span className="sr-only">
-          {intl.formatList(serviceNames ?? [], { type: 'conjunction' })}
+  const value =
+    markers.length > 0 ? (
+      <span className="flex min-w-0 max-w-full flex-col items-center">
+        {timeValue}
+        <span className="flex gap-0.5 pt-0.5">
+          {markers.map((marker) => (
+            <ArrivalMarkerBadge key={marker.key} number={marker.number} />
+          ))}
+          <span className="sr-only">
+            {intl.formatList(
+              markers.map(({ accessibleLabel }) => accessibleLabel),
+              { type: 'conjunction', style: 'narrow' },
+            )}
+          </span>
         </span>
       </span>
-    </span>
-  ) : (
-    timeValue
-  );
+    ) : (
+      timeValue
+    );
 
   return following ? (
     <span
@@ -219,6 +235,36 @@ function DepartureTime({
       {value}
     </span>
   );
+}
+
+function buildDepartureMarkers(
+  departures: ScheduledDeparture[],
+  departureServices: ScheduledArrivalStatusProps['departureServices'],
+  services: ArrivalTiming[],
+  locale: string,
+) {
+  if (services.length < 2) return departures.map(() => []);
+  const entries = services.map((service, index) => {
+    const destination = service.destinationName
+      ? getLocalizedTranslation(service.destinationName, locale)
+      : service.destinationCode;
+    const serviceName = getLocalizedTranslation(service.serviceName, locale);
+    return {
+      key: arrivalMarkerKey(service),
+      number: index + 1,
+      accessibleLabel: `${serviceName}, ${destination}`,
+    };
+  });
+  const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+  return departures.map((departure) => {
+    const markers = new Map<string, ArrivalMarker>();
+    for (const service of departureServices?.get(departure) ?? services) {
+      const key = arrivalMarkerKey(service);
+      const marker = byKey.get(key);
+      if (marker) markers.set(key, marker);
+    }
+    return [...markers.values()];
+  });
 }
 
 function formatWait(minutes: number, intl: IntlShape, showUnit: boolean) {

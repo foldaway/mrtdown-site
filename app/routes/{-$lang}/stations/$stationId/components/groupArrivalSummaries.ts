@@ -87,9 +87,6 @@ export function groupArrivalSummaries(
       const key = JSON.stringify([
         data.scope.stationId,
         data.scope.lineId,
-        data.scope.destinationStationId,
-        arrivalTiming.isLoop ?? false,
-        arrivalTiming.viaStationId ?? null,
         timing.platforms.map(({ id }) => id).sort(),
         data.coverage.serviceDays.map(({ serviceDate, source }) => [
           serviceDate,
@@ -127,6 +124,7 @@ export function sharedArrivalDisplay(members: ArrivalSummaryMember[]) {
         departure.serviceDate,
         departure.manifestSha256,
         departure.snapshotSha256,
+        arrivalTiming.destinationStationId,
       ]);
       const matches = slots.get(key) ?? [];
       const match = matches.find(

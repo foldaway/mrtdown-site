@@ -257,6 +257,29 @@ describe('station guide arrival sources', () => {
     expect(render(timing)).not.toContain('via ');
   });
 
+  it('uses the supplied service name in each language', () => {
+    const eastbound = {
+      ...timing,
+      serviceId: 'EWL_MAIN_E',
+      serviceName: {
+        ...timing.serviceName,
+        'en-SG': 'Main Branch (Eastbound)',
+        'zh-Hans': '主干线（往东方向）',
+      },
+    };
+    for (const [locale, name] of [
+      ['en-SG', 'Main Branch (Eastbound)'],
+      ['zh-Hans', '主干线（往东方向）'],
+    ]) {
+      const html = renderToStaticMarkup(
+        <IntlProvider locale={locale} defaultLocale="en-SG">
+          <ArrivalServiceHeading timing={eastbound} />
+        </IntlProvider>,
+      );
+      expect(html).toContain(`>${name}</p>`);
+    }
+  });
+
   it('keeps distinct non-loop waypoints visible when services share a destination', () => {
     const first = {
       ...timing,
@@ -368,14 +391,18 @@ describe('station guide arrival sources', () => {
     expect(
       html.match(/towards <span data-station-id="CCK">Choa Chu Kang/g),
     ).toHaveLength(2);
-    expect(html).toContain('A via <span data-station-id="SNJ">Senja</span>');
-    expect(html).toContain('B via <span data-station-id="PTR">Petir</span>');
-    expect(html.match(/>Service A and Service B<\/p>/g)).toHaveLength(2);
+    expect(html).toContain('via <span data-station-id="SNJ">Senja</span>');
+    expect(html).toContain('via <span data-station-id="PTR">Petir</span>');
+    expect(
+      html.match(/>Service A<span class="ms-1 inline-flex align-middle">/g),
+    ).toHaveLength(2);
+    expect(
+      html.match(/>Service B<span class="ms-1 inline-flex align-middle">/g),
+    ).toHaveLength(2);
     // The exact platform-2 label must include the shared terminus, even though
     // its API request uses loop=true for the complete out-and-back journey.
-    expect(html.replace(/<[^>]*>/g, '')).toContain(
-      'towards Choa Chu Kang · A via Senja · B via Petir',
-    );
+    expect(html.replace(/<[^>]*>/g, '')).toContain('via Senja');
+    expect(html.replace(/<[^>]*>/g, '')).toContain('via Petir');
     const platform2 = groups[1][0].arrivalState?.data;
     if (platform2?.source !== 'scheduled') throw new Error('fixture');
     const alternatives = {
@@ -562,10 +589,15 @@ describe('station guide arrival sources', () => {
         </ArrivalReports>
       </IntlProvider>,
     );
-    expect(html.match(/>Service A and Service B<\/p>/g)).toHaveLength(2);
+    expect(
+      html.match(/>Service A<span class="ms-1 inline-flex align-middle">/g),
+    ).toHaveLength(2);
+    expect(
+      html.match(/>Service B<span class="ms-1 inline-flex align-middle">/g),
+    ).toHaveLength(2);
     expect(html.match(/>12 <span/g)).toHaveLength(1);
     expect(html.match(/aria-label="Report an arrival"/g)).toHaveLength(1);
-    expect(html).toContain('>Service B</p>');
+    expect(html).toContain('Service B');
     expect(html).toContain('Rider-reported arrival');
     expect(html).not.toContain('At this station?');
 
@@ -645,7 +677,7 @@ describe('station guide arrival sources', () => {
         states,
         null,
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
 
     const mixedGroups = groupArrivalSummaries(
       [serviceA, serviceB],
@@ -695,6 +727,126 @@ describe('station guide arrival sources', () => {
     ]);
   });
 
+  it('pairs shared-platform destinations with timing markers', () => {
+    if (scheduled.source !== 'scheduled') throw new Error('fixture');
+    const stationName = (value: string) => ({
+      ...display.destinationName,
+      'en-SG': value,
+    });
+    const branches = [
+      {
+        ...timing,
+        lineId: 'EWL',
+        serviceId: 'EWL_MAIN_W_JKN',
+        serviceName: stationName('Main Branch (Westbound to Joo Koon)'),
+        destinationStationId: 'JKN',
+        destinationName: stationName('Joo Koon'),
+        platformLabels: ['B'],
+      },
+      {
+        ...timing,
+        lineId: 'EWL',
+        serviceId: 'EWL_MAIN_W',
+        serviceName: stationName('Westbound'),
+        destinationStationId: 'TUL',
+        destinationName: stationName('Tuas Link'),
+        platformLabels: ['B'],
+      },
+    ];
+    const firstDeparture = scheduled.timings[0].departures[0];
+    const states: ArrivalStates = Object.fromEntries(
+      branches.map((branch, index) => [
+        arrivalBranchKey(
+          branch.lineId,
+          branch.serviceId,
+          branch.destinationStationId,
+        ),
+        {
+          status: 'ready',
+          data: {
+            ...scheduled,
+            scope: {
+              ...scheduled.scope,
+              lineId: branch.lineId,
+              serviceId: branch.serviceId,
+              destinationStationId: branch.destinationStationId,
+            },
+            timings: [
+              {
+                ...scheduled.timings[0],
+                platforms: [{ id: 'ewl-platform-b', label: 'B' }],
+                departures: (index === 0
+                  ? ['2026-10-24T16:10:00Z', '2026-10-24T16:20:00Z']
+                  : ['2026-10-24T16:10:00Z', '2026-10-24T16:15:00Z']
+                ).map((time, departureIndex) => ({
+                  ...firstDeparture,
+                  time,
+                  providerTripId: `${branch.serviceId}-${departureIndex}`,
+                })),
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    const groups = groupArrivalSummaries(branches, states, null);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveLength(2);
+    expect(
+      sharedArrivalDisplay(groups[0])?.data.timings[0].departures,
+    ).toHaveLength(4);
+    const html = renderToStaticMarkup(
+      <IntlProvider locale="en-SG" defaultLocale="en-SG">
+        <ArrivalReports
+          stationId={scheduled.scope.stationId}
+          timings={branches}
+          states={states}
+          onArrivalReported={async () => {}}
+        >
+          <ServiceArrivalSummary
+            {...groups[0][0]}
+            sharedArrivals={groups[0].slice(1)}
+            lineColor="#009a44"
+            now={Date.parse('2026-10-24T16:08:30Z')}
+          />
+        </ArrivalReports>
+      </IntlProvider>,
+    );
+    expect(html).toContain('>Main Branch (Westbound to Joo Koon)<span');
+    expect(html).toContain('>Westbound<span');
+    expect(html).toContain('towards <span data-station-id="JKN">Joo Koon');
+    expect(html).toContain('towards <span data-station-id="TUL">Tuas Link');
+    expect(html).toContain('data-slot="icon"');
+    expect(html).toContain('viewBox="0 0 20 20"');
+    expect(html).toContain(
+      'class="sr-only">Main Branch (Westbound to Joo Koon), Joo Koon</span>',
+    );
+    expect(html).toContain('class="sr-only">Westbound, Tuas Link</span>');
+    expect(html.match(/aria-label="Report an arrival"/g)).toHaveLength(1);
+    expect(html.match(/<li>/g)).toHaveLength(1);
+    const throughKey = arrivalBranchKey('EWL', 'EWL_MAIN_W', 'TUL');
+    const throughState = states[throughKey];
+    if (throughState.data?.source !== 'scheduled') throw new Error('fixture');
+    const differentPlatform: ArrivalStates = {
+      ...states,
+      [throughKey]: {
+        ...throughState,
+        data: {
+          ...throughState.data,
+          timings: [
+            {
+              ...throughState.data.timings[0],
+              platforms: [{ id: 'ewl-platform-a', label: 'A' }],
+            },
+          ],
+        },
+      },
+    };
+    expect(
+      groupArrivalSummaries(branches, differentPlatform, null),
+    ).toHaveLength(2);
+  });
+
   it('uses the final destination when a loop has no unambiguous branch-wide via', () => {
     const html = renderToStaticMarkup(
       <IntlProvider locale="en-SG" defaultLocale="en-SG">
@@ -728,6 +880,7 @@ describe('station guide arrival sources', () => {
 
   it('shows the next three departures per platform group as read-only times', () => {
     const html = renderRow(scheduled);
+    expect(html).not.toContain('data-slot="icon"');
     expect(html).toMatch(/>2 <span[^>]*>mins<\/span>/);
     expect(html).toMatch(
       /class="sr-only">then<\/span>.*≈.*7 <span[^>]*>mins<\/span>/,
@@ -739,7 +892,7 @@ describe('station guide arrival sources', () => {
     expect(html).not.toContain('Scheduled times');
     expect(html).toContain('Approximate scheduled');
     expect(html).toMatch(
-      />Service<\/p>.*towards <span data-station-id="[^"]+">Destination<\/span>/,
+      />Service<\/p><p[^>]*>towards <span data-station-id="[^"]+">Destination<\/span>/,
     );
     expect(html).not.toContain('D1');
     expect(html).toContain('Alternative platforms for the same train');
@@ -1013,7 +1166,7 @@ describe('station guide arrival sources', () => {
       </IntlProvider>,
     );
     expect(html).toMatch(
-      /East–West Line.*Opened.*12 Mar 1988.*Eastbound.*towards .*Destination/,
+      /East–West Line.*Opened.*12 Mar 1988.*Service.*towards .*Destination/,
     );
     expect(html).toMatch(/Circle Line.*CC22.*Closed.*8 Oct 2011/);
     expect(html).toContain('Exit A');
@@ -1128,7 +1281,7 @@ describe('station guide refresh session', () => {
       </IntlProvider>,
     );
     expect(html).toMatch(
-      />Clockwise<\/p>.*via <span data-station-id="via-station">Destination<\/span>/,
+      />Loop Service \(Clockwise\)<\/p><p[^>]*>towards .*via <span data-station-id="via-station">Destination<\/span>/,
     );
     expect(html).toMatch(
       /towards <span data-station-id="[^"]+">Destination<\/span> via <span data-station-id="via-station">Destination<\/span>/,

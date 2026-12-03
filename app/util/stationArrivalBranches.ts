@@ -95,25 +95,41 @@ export function nonLoopViaStationIds(
   return vias;
 }
 
-/** Reviewed BP6_B allocation: platform 2 boards the outbound loop visit. */
+/** Reviewed outbound loop platforms; return visits must not inherit their via. */
 export function loopPlatformViaStations(
   path: readonly { stationId: string }[],
   serviceId: string,
   stationId: string,
 ) {
-  if (stationId !== 'BKP' || !isLoopPath(path, 'CCK')) return [];
+  if (!isLoopPath(path, 'CCK')) return [];
   const via =
     serviceId === 'BPLRT_A' ? 'SNJ' : serviceId === 'BPLRT_B' ? 'PTR' : null;
   const visits = path.flatMap((entry, index) =>
     entry.stationId === stationId ? [index] : [],
   );
-  // Fail closed if the canonical route no longer matches the reviewed legs.
-  if (
-    !via ||
-    visits.length !== 2 ||
-    path[visits[0] + 1]?.stationId !== via ||
-    path[visits[1] + 1]?.stationId !== 'PNX'
-  )
-    return [];
-  return [{ platformId: 'BKP_BPLRT_2', stationId: via }];
+  if (!via || visits.length !== 2) return [];
+  if (stationId === 'BKP') {
+    if (
+      path[visits[0] + 1]?.stationId !== via ||
+      path[visits[1] + 1]?.stationId !== 'PNX'
+    )
+      return [];
+    return [{ platformId: 'BKP_BPLRT_2', stationId: via }];
+  }
+  if (stationId === 'SHV') {
+    // Reviewed timetable: platform 2 is the outbound stop (sequence 2),
+    // platform 1 the return stop (sequence 18) for both services.
+    const outboundBkp = path.findIndex(
+      (entry, index) =>
+        index > visits[0] && index < visits[1] && entry.stationId === 'BKP',
+    );
+    if (
+      path[visits[0] + 1]?.stationId !== 'KTH' ||
+      path[visits[1] + 1]?.stationId !== 'CCK' ||
+      path[outboundBkp + 1]?.stationId !== via
+    )
+      return [];
+    return [{ platformId: 'SHV_BPLRT_2', stationId: via }];
+  }
+  return [];
 }

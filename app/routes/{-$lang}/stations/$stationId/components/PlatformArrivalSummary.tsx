@@ -39,6 +39,7 @@ export function ServiceArrivalSummary({
       !member.arrivalState || member.arrivalState.status === 'loading',
   );
   const sharedDisplay = sharedArrivalDisplay(members);
+  const services = members.map(({ arrivalTiming }) => arrivalTiming);
   const heading = (
     <ArrivalServiceHeading
       timing={arrivalTiming}
@@ -54,6 +55,8 @@ export function ServiceArrivalSummary({
         <ScheduledArrivalStatus
           data={sharedDisplay?.data ?? data}
           departureServices={sharedDisplay?.departureServices}
+          services={services}
+          stackOnMobile={sharedArrivals.length > 0}
           heading={heading}
           reportButton={reportButton}
           loading={loading}
@@ -65,12 +68,14 @@ export function ServiceArrivalSummary({
           heading={heading}
           lineColor={lineColor}
           platformLabels={arrivalTiming.platformLabels}
+          stackOnMobile={sharedArrivals.length > 0}
         >
           {data?.source === 'unavailable' ||
           arrivalTiming.destinationStationId == null ||
           loading ? (
             <ArrivalTimingDisplay
               hasPreviousData={Boolean(data)}
+              inlineReport={sharedArrivals.length > 0}
               loading={loading && arrivalTiming.destinationStationId != null}
               reportButton={reportButton}
             >

@@ -1,33 +1,14 @@
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import {
-  defineMessages,
+  FormattedList,
   FormattedMessage,
   type IntlShape,
-  type MessageDescriptor,
   useIntl,
 } from 'react-intl';
 import { getLocalizedTranslation } from '~/helpers/getLocalizedTranslation';
+import { ArrivalMarkerBadge, arrivalMarkerKey } from './ArrivalMarkerBadge';
 import type { ArrivalTiming } from './stationGuide.types';
-
-const shortServiceNames: Partial<Record<string, MessageDescriptor>> =
-  defineMessages({
-    EWL_MAIN_E: {
-      id: 'station.arrivals.eastbound',
-      defaultMessage: 'Eastbound',
-    },
-    EWL_MAIN_W: {
-      id: 'station.arrivals.westbound',
-      defaultMessage: 'Westbound',
-    },
-    CCL_LOOP_CW: {
-      id: 'station.arrivals.clockwise',
-      defaultMessage: 'Clockwise',
-    },
-    CCL_LOOP_CCW: {
-      id: 'station.arrivals.anticlockwise',
-      defaultMessage: 'Anticlockwise',
-    },
-  });
 
 type ArrivalServiceHeadingProps = {
   timing: ArrivalTiming;
@@ -35,15 +16,8 @@ type ArrivalServiceHeadingProps = {
   showDirection?: boolean;
 };
 
-function serviceLabel(timing: ArrivalTiming, intl: IntlShape, compact = false) {
-  if (compact && timing.serviceId === 'BPLRT_A') return 'A';
-  if (compact && timing.serviceId === 'BPLRT_B') return 'B';
-  const shortName = Object.hasOwn(shortServiceNames, timing.serviceId)
-    ? shortServiceNames[timing.serviceId]
-    : undefined;
-  return shortName
-    ? intl.formatMessage(shortName)
-    : getLocalizedTranslation(timing.serviceName, intl.locale);
+function serviceLabel(timing: ArrivalTiming, intl: IntlShape) {
+  return getLocalizedTranslation(timing.serviceName, intl.locale);
 }
 
 export function ArrivalServiceHeading({
@@ -52,60 +26,98 @@ export function ArrivalServiceHeading({
   showDirection = true,
 }: ArrivalServiceHeadingProps) {
   const intl = useIntl();
-  const serviceName = intl.formatList(
-    [
-      ...new Set(
-        [timing, ...additionalTimings].map((item) => serviceLabel(item, intl)),
-      ),
-    ],
-    { type: 'conjunction' },
-  );
-  const timings = [timing, ...additionalTimings];
-  const distinctDirections =
-    new Set(
-      timings.map((item) =>
-        JSON.stringify([item.destinationStationId, directionViaId(item)]),
-      ),
-    ).size > 1;
+  const entries = [
+    ...new Map(
+      [timing, ...additionalTimings].map((item) => [
+        arrivalMarkerKey(item),
+        item,
+      ]),
+    ).values(),
+  ];
+  const combined = entries.length > 1;
+  const commonDestination =
+    combined &&
+    timing.destinationName &&
+    entries.every(
+      (item) => item.destinationStationId === timing.destinationStationId,
+    );
   const hasDirection =
     showDirection &&
-    timings.some((item) => directionViaId(item) || item.destinationName);
-  const commonDestination =
-    distinctDirections &&
-    timings.every(
-      (item) =>
-        directionViaId(item) &&
-        item.destinationName &&
-        item.destinationStationId === timing.destinationStationId,
-    );
+    entries.some((item) => directionViaId(item) || item.destinationName);
 
   return (
-    <>
-      <p className="font-medium text-gray-800 text-sm leading-snug dark:text-gray-200">
-        {serviceName}
+    <div className="leading-snug">
+      <p className="font-medium text-gray-800 text-sm dark:text-gray-200">
+        {combined ? (
+          <FormattedList
+            type="conjunction"
+            style="narrow"
+            value={entries.map((item, index) => (
+              <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
+                {serviceLabel(item, intl)}
+              </MarkedText>
+            ))}
+          />
+        ) : (
+          serviceLabel(timing, intl)
+        )}
       </p>
       {hasDirection && (
-        <p className="text-gray-600 text-xs leading-snug dark:text-gray-400">
-          {commonDestination && (
+        <p className="text-gray-600 text-xs dark:text-gray-400">
+          {commonDestination ? (
             <>
               <ArrivalDestination timing={timing} />
-              {' · '}
+              {entries.some((item) => directionViaId(item)) && (
+                <>
+                  {' · '}
+                  <FormattedList
+                    type="conjunction"
+                    style="narrow"
+                    value={entries.flatMap((item, index) =>
+                      directionViaId(item) ? (
+                        <MarkedText
+                          key={arrivalMarkerKey(item)}
+                          number={index + 1}
+                        >
+                          <ArrivalVia timing={item} />
+                        </MarkedText>
+                      ) : (
+                        []
+                      ),
+                    )}
+                  />
+                </>
+              )}
             </>
-          )}
-          {distinctDirections ? (
-            timings.map((item, index) => (
-              <span key={item.serviceId}>
-                {index > 0 && ' · '}
-                {serviceLabel(item, intl, true)}{' '}
-                <ArrivalDirection timing={item} viaOnly={commonDestination} />
-              </span>
-            ))
+          ) : combined ? (
+            <FormattedList
+              type="conjunction"
+              style="narrow"
+              value={entries.map((item, index) => (
+                <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
+                  <ArrivalDirection timing={item} />
+                </MarkedText>
+              ))}
+            />
           ) : (
             <ArrivalDirection timing={timing} />
           )}
         </p>
       )}
-    </>
+    </div>
+  );
+}
+
+type MarkedTextProps = { children: ReactNode; number: number };
+
+function MarkedText({ children, number }: MarkedTextProps) {
+  return (
+    <span>
+      {children}
+      <span className="ms-1 inline-flex align-middle">
+        <ArrivalMarkerBadge number={number} />
+      </span>
+    </span>
   );
 }
 
@@ -117,27 +129,41 @@ function directionViaId(timing: ArrivalTiming) {
     : null;
 }
 
-type ArrivalDirectionProps = { timing: ArrivalTiming; viaOnly?: boolean };
+type ArrivalDirectionProps = { timing: ArrivalTiming };
 
-function ArrivalDirection({ timing, viaOnly }: ArrivalDirectionProps) {
+function ArrivalDirection({ timing }: ArrivalDirectionProps) {
   const viaId = directionViaId(timing);
-  const via = viaId ? (
-    <DirectionStation stationId={viaId} name={timing.viaStationName} />
-  ) : null;
-  const viaLabel = via ? (
-    <FormattedMessage
-      id="station.arrivals.via"
-      defaultMessage="via {station}"
-      values={{ station: via }}
-    />
-  ) : null;
-  if (viaOnly) return viaLabel;
-  if (!timing.destinationName) return viaLabel;
+  if (!timing.destinationName)
+    return viaId ? <ArrivalVia timing={timing} /> : null;
   return (
     <>
       <ArrivalDestination timing={timing} />
-      {viaLabel && <> {viaLabel}</>}
+      {viaId && (
+        <>
+          {' '}
+          <ArrivalVia timing={timing} />
+        </>
+      )}
     </>
+  );
+}
+
+type ArrivalViaProps = { timing: ArrivalTiming };
+
+function ArrivalVia({ timing }: ArrivalViaProps) {
+  return (
+    <FormattedMessage
+      id="station.arrivals.via"
+      defaultMessage="via {station}"
+      values={{
+        station: (
+          <DirectionStation
+            stationId={timing.viaStationId}
+            name={timing.viaStationName}
+          />
+        ),
+      }}
+    />
   );
 }
 
