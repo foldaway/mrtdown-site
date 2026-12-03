@@ -32,6 +32,7 @@ const shortServiceNames: Partial<Record<string, MessageDescriptor>> =
 type ArrivalServiceHeadingProps = {
   timing: ArrivalTiming;
   additionalTimings?: ArrivalTiming[];
+  showDirection?: boolean;
 };
 
 function serviceLabel(timing: ArrivalTiming, intl: IntlShape, compact = false) {
@@ -48,6 +49,7 @@ function serviceLabel(timing: ArrivalTiming, intl: IntlShape, compact = false) {
 export function ArrivalServiceHeading({
   timing,
   additionalTimings = [],
+  showDirection = true,
 }: ArrivalServiceHeadingProps) {
   const intl = useIntl();
   const serviceName = intl.formatList(
@@ -65,9 +67,9 @@ export function ArrivalServiceHeading({
         JSON.stringify([item.destinationStationId, directionViaId(item)]),
       ),
     ).size > 1;
-  const hasDirection = timings.some(
-    (item) => directionViaId(item) || item.destinationName,
-  );
+  const hasDirection =
+    showDirection &&
+    timings.some((item) => directionViaId(item) || item.destinationName);
   const commonDestination =
     distinctDirections &&
     timings.every(

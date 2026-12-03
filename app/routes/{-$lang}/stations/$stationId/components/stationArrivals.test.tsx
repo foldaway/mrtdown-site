@@ -13,6 +13,7 @@ import {
 } from '~/util/stationArrivalsV2';
 import { ArrivalReports } from './ArrivalReports';
 import { ArrivalServiceHeading } from './ArrivalServiceHeading';
+import { CrowdArrivalReport } from './CrowdArrivalReport';
 import {
   groupArrivalSummaries,
   sharedArrivalDisplay,
@@ -399,7 +400,7 @@ describe('station guide arrival sources', () => {
     ).toBeUndefined();
   });
 
-  it('keeps branch report targets outside rows when platforms expire and shared groups split', () => {
+  it('keeps report popup triggers on the right rows when platforms expire and shared groups split', () => {
     if (scheduled.source !== 'scheduled') throw new Error('fixture');
     const otherTiming = { ...timing, serviceId: 'other-service' };
     const states: ArrivalStates = {
@@ -458,17 +459,13 @@ describe('station guide arrival sources', () => {
       );
     const before = render(Date.parse('2026-10-24T16:09:00Z'));
     const after = render(Date.parse('2026-10-24T16:10:15Z'));
-    const formIds = (html: string) =>
-      [...html.matchAll(/id="([^"]+-form)"/g)].map((match) => match[1]);
-    expect(formIds(before)).toHaveLength(2);
-    expect(formIds(after)).toEqual(formIds(before));
     for (const html of [before, after]) {
-      expect(html.indexOf(`id="${formIds(html)[0]}"`)).toBeGreaterThan(
-        html.lastIndexOf('</ul>'),
-      );
+      expect(html).not.toContain('At this station?');
     }
     expect(before.match(/aria-label="Report an arrival"/g)).toHaveLength(1);
     expect(after.match(/aria-label="Report an arrival"/g)).toHaveLength(2);
+    expect(before.match(/aria-haspopup="dialog"/g)).toHaveLength(1);
+    expect(after.match(/aria-haspopup="dialog"/g)).toHaveLength(2);
   });
 
   it('preserves separate trips within one service when they share a time slot', () => {
@@ -568,9 +565,9 @@ describe('station guide arrival sources', () => {
     expect(html.match(/>Service A and Service B<\/p>/g)).toHaveLength(2);
     expect(html.match(/>12 <span/g)).toHaveLength(1);
     expect(html.match(/aria-label="Report an arrival"/g)).toHaveLength(1);
-    expect(html).toContain('>Service A</p>');
     expect(html).toContain('>Service B</p>');
     expect(html).toContain('Rider-reported arrival');
+    expect(html).not.toContain('At this station?');
 
     for (const [changed, expectedCount] of [
       [
@@ -853,19 +850,36 @@ describe('station guide arrival sources', () => {
     expect(expired).not.toContain('Rider-reported arrival');
   });
 
-  it('offers one report action next to the timings across platform groups with the report initially collapsed', () => {
+  it('offers one report popup next to the timings across platform groups', () => {
     const html = renderRow(scheduled, 'ready', undefined, async () => {});
-    const triggers = [
-      ...html.matchAll(
-        /aria-controls="([^"]+)" aria-expanded="false" aria-label="Report an arrival"/g,
-      ),
-    ];
-    expect(triggers).toHaveLength(1);
+    expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(1);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-label="Report an arrival"');
     expect(html).toContain('>Report</button>');
-    expect(html).toContain(`hidden="" id="${triggers[0]?.[1]}"`);
+    expect(html).not.toContain('At this station?');
     const report = html.indexOf('aria-label="Report an arrival"');
     expect(report).toBeGreaterThan(html.indexOf('>then</span>'));
     expect(html).not.toContain('<section');
+  });
+
+  it('offers an accessible minute stepper across the reportable range', () => {
+    const html = renderToStaticMarkup(
+      <IntlProvider locale="en-SG" defaultLocale="en-SG">
+        <CrowdArrivalReport
+          scope={scheduled.scope}
+          onSubmitted={async () => {}}
+        />
+      </IntlProvider>,
+    );
+    expect(html.match(/<button/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Decrease minutes"');
+    expect(html).toContain('aria-label="Increase minutes"');
+    expect(html).toContain('Minutes away (0–30)');
+    expect(html).toContain('min="0"');
+    expect(html).toContain('max="30"');
+    expect(html).toContain('step="1"');
+    expect(html).toContain('value="0"');
+    expect(html).toContain('Send report');
   });
 
   it('keeps empty, partial, unavailable and stale responses distinct without SSR estimates', () => {
@@ -1057,10 +1071,19 @@ describe('station guide arrival sources', () => {
       </IntlProvider>,
     );
     expect(html).toContain('Checking timetable');
+    expect(html).toMatch(/<output[^>]*>.*animate-spin.*Checking timetable/);
     expect(html).not.toContain('estimate');
     expect(html).not.toContain('Help improve');
     expect(html).not.toContain('Service ended');
     expect(html).not.toContain('First train');
+  });
+
+  it('shows a refresh icon to the left of retained arrival times', () => {
+    const html = renderRow(scheduled, 'loading');
+    expect(html).toContain('Refreshing arrivals');
+    expect(html).toContain('<output');
+    expect(html.indexOf('<output')).toBeLessThan(html.indexOf('>2 <span'));
+    expect(html.match(/<output/g)).toHaveLength(1);
   });
 });
 

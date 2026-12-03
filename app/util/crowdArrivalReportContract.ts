@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const CROWD_ARRIVAL_COOLDOWN_SECONDS = 30;
+export const CROWD_ARRIVAL_MAX_MINUTES = 30;
 
 export const arrivalScopeId = z
   .string()
@@ -21,7 +22,7 @@ const arrivalBranchScope = z.object({
 
 export const crowdArrivalSubmissionSchema = z.strictObject({
   ...arrivalBranchScope.shape,
-  minutesToArrival: z.number().int().min(0).max(30),
+  minutesToArrival: z.number().int().min(0).max(CROWD_ARRIVAL_MAX_MINUTES),
 });
 
 export const recentCrowdArrivalSchema = z.object({

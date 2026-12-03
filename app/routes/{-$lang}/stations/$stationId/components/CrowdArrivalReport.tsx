@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import {
   type ArrivalBranchScope,
   CROWD_ARRIVAL_COOLDOWN_SECONDS,
+  CROWD_ARRIVAL_MAX_MINUTES,
   type CrowdArrivalSubmission,
   type RecentCrowdArrival as RecentReport,
 } from '~/util/crowdArrivalReportContract';
@@ -36,55 +37,30 @@ export function RecentCrowdArrival({ report }: RecentCrowdArrivalProps) {
   );
 }
 
-type ArrivalReportButtonProps = {
-  expanded: boolean;
-  panelId: string;
-  onToggle: () => void;
-};
-
-export function ArrivalReportButton({
-  expanded,
-  panelId,
-  onToggle,
-}: ArrivalReportButtonProps) {
-  const intl = useIntl();
-  return (
-    <button
-      aria-controls={panelId}
-      aria-expanded={expanded}
-      aria-label={intl.formatMessage({
-        id: 'station.arrival_report.summary',
-        defaultMessage: 'Report an arrival',
-      })}
-      className="inline-flex min-h-6 cursor-pointer items-center rounded px-1 text-gray-600 text-xs leading-snug underline decoration-gray-400 underline-offset-2 hover:text-gray-900 hover:decoration-current focus-visible:outline-2 focus-visible:outline-blue-500 aria-expanded:text-gray-900 dark:text-gray-400 dark:decoration-gray-600 dark:aria-expanded:text-gray-100 dark:hover:text-gray-100"
-      onClick={onToggle}
-      type="button"
-    >
-      <FormattedMessage
-        id="station.arrival_report.short_label"
-        defaultMessage="Report"
-      />
-    </button>
-  );
-}
-
 type CrowdArrivalReportProps = {
-  expanded: boolean;
-  panelId: string;
   scope: ArrivalBranchScope;
   onSubmitted: () => Promise<void>;
 };
 
 export function CrowdArrivalReport({
-  expanded,
-  panelId,
   scope,
   onSubmitted,
 }: CrowdArrivalReportProps) {
+  const intl = useIntl();
+  const minutesId = useId();
+  const [minutesInput, setMinutesInput] = useState('0');
   const [status, setStatus] = useState<
     'idle' | 'sending' | 'sent' | 'error' | 'rate-limited'
   >('idle');
   const coolingDown = status === 'sent' || status === 'rate-limited';
+  const parsedMinutes = minutesInput.trim() ? Number(minutesInput) : null;
+  const minutes =
+    parsedMinutes !== null &&
+    Number.isInteger(parsedMinutes) &&
+    parsedMinutes >= 0 &&
+    parsedMinutes <= CROWD_ARRIVAL_MAX_MINUTES
+      ? parsedMinutes
+      : null;
 
   useEffect(() => {
     if (!coolingDown) return;
@@ -125,45 +101,97 @@ export function CrowdArrivalReport({
     await onSubmitted();
   }
 
+  function submitTime(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (minutes === null) return;
+    void submit(minutes);
+  }
+
+  function stepMinutes(delta: number) {
+    const current =
+      parsedMinutes === null || !Number.isFinite(parsedMinutes)
+        ? 0
+        : Math.min(
+            CROWD_ARRIVAL_MAX_MINUTES,
+            Math.max(0, Math.trunc(parsedMinutes)),
+          );
+    setMinutesInput(
+      String(Math.min(CROWD_ARRIVAL_MAX_MINUTES, Math.max(0, current + delta))),
+    );
+  }
+
   return (
-    <div
-      className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-gray-700 text-xs dark:bg-blue-950/30 dark:text-gray-200"
-      hidden={!expanded}
-      id={panelId}
-    >
+    <div className="mt-2 text-gray-700 text-xs dark:text-gray-200">
       {status !== 'sent' && (
-        <>
-          <p>
-            <FormattedMessage
-              id="station.arrival_report.explainer"
-              defaultMessage="At this station? Share the arrival time shown on the station display for this service."
-            />
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {[0, 1, 3, 5].map((minutes) => (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={submitTime}>
+          <div className="flex flex-col gap-1">
+            <label className="font-medium" htmlFor={minutesId}>
+              <FormattedMessage
+                id="station.arrival_report.minutes_away"
+                defaultMessage="Minutes away (0–30)"
+              />
+            </label>
+            <div className="inline-flex h-10 items-stretch overflow-hidden rounded-lg border border-gray-300 bg-gray-50 dark:border-gray-600 dark:bg-gray-900/80">
               <button
-                className="min-h-8 rounded-md border border-blue-300 bg-white px-2 py-1 font-medium text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-50 dark:border-blue-700 dark:bg-gray-900 dark:text-blue-200 dark:hover:bg-blue-900"
-                disabled={status === 'sending' || coolingDown}
-                key={minutes}
-                onClick={() => void submit(minutes)}
+                aria-label={intl.formatMessage({
+                  id: 'station.arrival_report.decrease_minutes',
+                  defaultMessage: 'Decrease minutes',
+                })}
+                className="w-10 text-gray-700 text-lg hover:bg-gray-200 focus-visible:relative focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:text-gray-200 dark:hover:bg-gray-700"
+                disabled={status === 'sending' || coolingDown || minutes === 0}
+                onClick={() => stepMinutes(-1)}
                 type="button"
               >
-                {minutes === 0 ? (
-                  <FormattedMessage
-                    id="station.arrival_report.arriving_now"
-                    defaultMessage="Arriving now"
-                  />
-                ) : (
-                  <FormattedMessage
-                    id="station.arrival_report.minutes"
-                    defaultMessage="{minutes} min away"
-                    values={{ minutes }}
-                  />
-                )}
+                −
               </button>
-            ))}
+              <input
+                className="appearance-textfield w-12 border-gray-300 border-x bg-white text-center font-semibold text-gray-900 text-sm tabular-nums focus-visible:relative focus-visible:outline-2 focus-visible:outline-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                disabled={status === 'sending' || coolingDown}
+                id={minutesId}
+                inputMode="numeric"
+                max={CROWD_ARRIVAL_MAX_MINUTES}
+                min={0}
+                onChange={(event) => setMinutesInput(event.target.value)}
+                required
+                step={1}
+                type="number"
+                value={minutesInput}
+              />
+              <span className="self-center px-1 text-gray-500 dark:text-gray-400">
+                <FormattedMessage
+                  id="station.arrival_report.minute_unit"
+                  defaultMessage="min"
+                />
+              </span>
+              <button
+                aria-label={intl.formatMessage({
+                  id: 'station.arrival_report.increase_minutes',
+                  defaultMessage: 'Increase minutes',
+                })}
+                className="w-10 text-gray-700 text-lg hover:bg-gray-200 focus-visible:relative focus-visible:outline-2 focus-visible:outline-blue-500 disabled:opacity-40 dark:text-gray-200 dark:hover:bg-gray-700"
+                disabled={
+                  status === 'sending' ||
+                  coolingDown ||
+                  minutes === CROWD_ARRIVAL_MAX_MINUTES
+                }
+                onClick={() => stepMinutes(1)}
+                type="button"
+              >
+                +
+              </button>
+            </div>
           </div>
-        </>
+          <button
+            className="min-h-10 rounded-md bg-blue-600 px-3 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:outline-offset-2 disabled:opacity-50 dark:bg-blue-500 dark:text-gray-950 dark:hover:bg-blue-400"
+            disabled={status === 'sending' || coolingDown || minutes === null}
+            type="submit"
+          >
+            <FormattedMessage
+              id="station.arrival_report.send"
+              defaultMessage="Send report"
+            />
+          </button>
+        </form>
       )}
       <div aria-live="polite">
         {status === 'sending' && (
