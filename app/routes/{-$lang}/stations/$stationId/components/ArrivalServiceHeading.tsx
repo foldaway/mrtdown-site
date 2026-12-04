@@ -40,12 +40,13 @@ type ArrivalSeparatorProps = {
 
 function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
   const dimensions =
-    kind === 'dot' ? 'h-3 w-2' : size === 'title' ? 'h-4 w-3' : 'h-3 w-3';
-  const margin = kind === 'dot' ? 'mx-1.5' : 'mx-1';
+    kind === 'dot' ? 'h-3 w-2' : size === 'title' ? 'size-4' : 'h-3 w-4';
+  const color =
+    kind === 'dot'
+      ? 'text-gray-500 dark:text-gray-400/90'
+      : 'text-gray-500/80 dark:text-gray-400/70';
   return (
-    <span
-      className={`${margin} inline-flex align-middle text-gray-500 dark:text-gray-400 ${dimensions}`}
-    >
+    <span className={`mx-1.5 inline-flex align-middle ${color} ${dimensions}`}>
       <svg
         aria-hidden="true"
         className={dimensions}
@@ -54,8 +55,8 @@ function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
           kind === 'dot'
             ? '0 0 8 12'
             : size === 'title'
-              ? '0 0 12 16'
-              : '0 0 12 12'
+              ? '0 0 16 16'
+              : '0 0 16 12'
         }
       >
         {kind === 'dot' ? (
@@ -64,8 +65,8 @@ function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
           <path
             d={
               size === 'title'
-                ? 'M7.25 1H11.5L4.5 15H0.25Z'
-                : 'M6.5 1H10.75L5.75 11H1.5Z'
+                ? 'M7.25 1H15.75L8.75 15H0.25Z'
+                : 'M6.25 1H14.75L9.75 11H1.25Z'
             }
             fill="currentColor"
           />
@@ -285,7 +286,7 @@ function ArrivalDestination({ timing }: ArrivalDestinationProps) {
     <span className="inline-flex items-center gap-1 align-middle">
       <ArrowRightCircleIcon
         aria-hidden="true"
-        className="size-3.5 shrink-0"
+        className="size-3.5 shrink-0 text-gray-500 dark:text-gray-400"
         data-slot="direction"
       />
       <DirectionStation
@@ -319,7 +320,7 @@ function DirectionStation({
   return label && stationId ? (
     <Link
       aria-label={accessibleLabel}
-      className="underline decoration-gray-400 underline-offset-2 hover:decoration-current dark:decoration-gray-500"
+      className="text-gray-700 underline decoration-gray-400 underline-offset-2 hover:decoration-current dark:text-gray-300 dark:decoration-gray-500"
       params={{ stationId }}
       to="/{-$lang}/stations/$stationId"
     >
@@ -328,9 +329,11 @@ function DirectionStation({
   ) : accessibleLabel ? (
     <>
       <span className="sr-only">{accessibleLabel}</span>
-      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true" className="text-gray-700 dark:text-gray-300">
+        {label}
+      </span>
     </>
-  ) : (
-    label
-  );
+  ) : label ? (
+    <span className="text-gray-700 dark:text-gray-300">{label}</span>
+  ) : null;
 }

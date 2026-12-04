@@ -24,12 +24,12 @@ export function ArrivalMarkerBadge({ number }: ArrivalMarkerBadgeProps) {
   return Icon ? (
     <Icon
       aria-hidden="true"
-      className="size-3 shrink-0 text-gray-500 dark:text-gray-400"
+      className="size-3 shrink-0 text-gray-500/90 dark:text-gray-400/85"
     />
   ) : (
     <span
       aria-hidden="true"
-      className="inline-flex size-3 shrink-0 items-center justify-center rounded-full border border-gray-500 font-semibold text-[8px] text-gray-700 leading-none dark:border-gray-400 dark:text-gray-200"
+      className="inline-flex size-3 shrink-0 items-center justify-center rounded-full border border-gray-500/90 font-semibold text-[8px] text-gray-600 leading-none dark:border-gray-400/85 dark:text-gray-400"
     >
       {number}
     </span>
