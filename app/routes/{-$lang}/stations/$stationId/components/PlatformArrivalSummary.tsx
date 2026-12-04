@@ -1,3 +1,4 @@
+import { ArrivalLoadingIndicator } from './ArrivalLoadingIndicator';
 import { ArrivalRefreshNotice } from './ArrivalRefreshNotice';
 import { useArrivalReportButton } from './ArrivalReports';
 import { ArrivalServiceHeading } from './ArrivalServiceHeading';
@@ -70,17 +71,19 @@ export function ServiceArrivalSummary({
       ) : (
         <ArrivalServiceRow
           heading={heading}
+          indicator={
+            loading && arrivalTiming.destinationStationId != null ? (
+              <ArrivalLoadingIndicator hasPreviousData={Boolean(data)} />
+            ) : null
+          }
           lineColor={lineColor}
           platformLabels={arrivalTiming.platformLabels}
           stackOnMobile={sharedArrivals.length > 0}
         >
           {data?.source === 'unavailable' ||
-          arrivalTiming.destinationStationId == null ||
-          loading ? (
+          arrivalTiming.destinationStationId == null ? (
             <ArrivalTimingDisplay
-              hasPreviousData={Boolean(data)}
               inlineReport={sharedArrivals.length > 0}
-              loading={loading && arrivalTiming.destinationStationId != null}
               reportButton={reportButton}
             >
               {(data?.source === 'unavailable' ||

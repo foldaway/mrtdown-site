@@ -1381,17 +1381,19 @@ describe('station guide arrival sources', () => {
     );
     expect(html).toContain('Checking timetable');
     expect(html).toMatch(/<output[^>]*>.*animate-spin.*Checking timetable/);
+    expect(html).not.toContain('ring-inset');
     expect(html).not.toContain('estimate');
     expect(html).not.toContain('Help improve');
     expect(html).not.toContain('Service ended');
     expect(html).not.toContain('First train');
   });
 
-  it('shows a refresh icon to the left of retained arrival times', () => {
+  it('shows the refresh icon beside the heading, outside retained timings', () => {
     const html = renderRow(scheduled, 'loading');
     expect(html).toContain('Refreshing arrivals');
     expect(html).toContain('<output');
     expect(html.indexOf('<output')).toBeLessThan(html.indexOf('>2 <span'));
+    expect(html.indexOf('</output>')).toBeLessThan(html.indexOf('ring-inset'));
     expect(html.match(/<output/g)).toHaveLength(1);
   });
 });

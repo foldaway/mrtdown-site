@@ -5,6 +5,7 @@ import { PlatformSign } from './StationGuideSigns';
 type ArrivalServiceRowProps = {
   children?: ReactNode;
   heading: ReactNode;
+  indicator?: ReactNode;
   lineColor: string;
   platformLabels: string[];
   alternativePlatforms?: boolean;
@@ -14,6 +15,7 @@ type ArrivalServiceRowProps = {
 export function ArrivalServiceRow({
   children,
   heading,
+  indicator,
   lineColor,
   platformLabels,
   alternativePlatforms,
@@ -52,6 +54,7 @@ export function ArrivalServiceRow({
             </p>
           )}
         </div>
+        {indicator && <div className="ms-auto shrink-0">{indicator}</div>}
       </div>
       {children != null && (
         <div className="wrap-break-word flex min-h-10 w-full min-w-0 flex-col justify-center text-end">

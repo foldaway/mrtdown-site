@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { FormattedMessage, type IntlShape, useIntl } from 'react-intl';
 import { getLocalizedTranslation } from '~/helpers/getLocalizedTranslation';
 import type { StationArrivalsV2 } from '~/util/stationArrivalsV2';
+import { ArrivalLoadingIndicator } from './ArrivalLoadingIndicator';
 import { ArrivalMarkerBadge, arrivalMarkerKey } from './ArrivalMarkerBadge';
 import { ArrivalServiceRow } from './ArrivalServiceRow';
 import {
@@ -66,14 +67,13 @@ export function ScheduledArrivalStatus({
     return (
       <ArrivalServiceRow
         heading={heading}
+        indicator={loading ? <ArrivalLoadingIndicator hasPreviousData /> : null}
         lineColor={lineColor}
         platformLabels={[]}
         stackOnMobile={stackOnMobile}
       >
         <ArrivalTimingDisplay
-          hasPreviousData
           inlineReport={stackOnMobile}
-          loading={loading}
           reportButton={reportButton}
         >
           <NoArrivalTimes
@@ -110,6 +110,11 @@ export function ScheduledArrivalStatus({
             <ArrivalServiceRow
               alternativePlatforms={timing.platforms.length > 1}
               heading={heading}
+              indicator={
+                loading && timing === firstTimedGroup ? (
+                  <ArrivalLoadingIndicator hasPreviousData />
+                ) : null
+              }
               lineColor={lineColor}
               platformLabels={[
                 ...new Set(timing.platforms.map(({ label }) => label)),
@@ -117,9 +122,7 @@ export function ScheduledArrivalStatus({
               stackOnMobile={stackOnMobile}
             >
               <ArrivalTimingDisplay
-                hasPreviousData
                 inlineReport={stackOnMobile}
-                loading={loading && timing === firstTimedGroup}
                 reportButton={timing === firstTimedGroup ? reportButton : null}
               >
                 {departures.length > 0 ? (
