@@ -41,9 +41,10 @@ type ArrivalSeparatorProps = {
 function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
   const dimensions =
     kind === 'dot' ? 'h-3 w-2' : size === 'title' ? 'h-4 w-3' : 'h-3 w-3';
+  const margin = kind === 'dot' ? 'mx-1.5' : 'mx-1';
   return (
     <span
-      className={`mx-1 inline-flex align-middle text-gray-500 dark:text-gray-400 ${dimensions}`}
+      className={`${margin} inline-flex align-middle text-gray-500 dark:text-gray-400 ${dimensions}`}
     >
       <svg
         aria-hidden="true"
@@ -61,7 +62,11 @@ function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
           <circle cx="4" cy="6" r="3" fill="currentColor" />
         ) : (
           <path
-            d={size === 'title' ? 'M6.5 1H11L5.5 15H1Z' : 'M6.5 1H11L5.5 11H1Z'}
+            d={
+              size === 'title'
+                ? 'M7.25 1H11.5L4.5 15H0.25Z'
+                : 'M6.5 1H10.75L5.75 11H1.5Z'
+            }
             fill="currentColor"
           />
         )}
