@@ -10,13 +10,16 @@ export type StationArrivalBranch = {
   destinationName: Station['name'] | null;
   platformLabels: string[];
   isLoop?: true;
+  nextStopStationId?: string;
+  nextStopStationName?: Station['name'];
+  loopVisits?: {
+    nextStopStationId: string;
+    nextStopStationName?: Station['name'];
+    viaStationId?: string;
+    viaStationName?: Station['name'];
+  }[];
   viaStationId?: string;
   viaStationName?: Station['name'];
-  platformViaStations?: {
-    platformId: string;
-    stationId: string;
-    stationName: Station['name'];
-  }[];
 };
 
 export function isLoopPath(
@@ -28,6 +31,19 @@ export function isLoopPath(
     path[0].stationId === anchor &&
     path.at(-1)?.stationId === anchor
   );
+}
+
+/** Resolve the next stop when the path visits this station only once. */
+export function arrivalNextStops(
+  path: readonly { stationId: string }[],
+  stationId: string,
+): { nextStopStationId?: string } {
+  const visits = path.flatMap((entry, index) =>
+    entry.stationId === stationId ? [index] : [],
+  );
+  return visits.length === 1 && visits[0] < path.length - 1
+    ? { nextStopStationId: path[visits[0] + 1].stationId }
+    : {};
 }
 
 /** A branch-wide via label is safe only when every boarding visit agrees. */
@@ -95,25 +111,59 @@ export function nonLoopViaStationIds(
   return vias;
 }
 
-/** Reviewed BP6_B allocation: platform 2 boards the outbound loop visit. */
-export function loopPlatformViaStations(
-  path: readonly { stationId: string }[],
-  serviceId: string,
+/** Compare matching loop visits, finding a waypoint unique to each service. */
+export function loopVisitDirections(
+  branches: ArrivalPath[],
   stationId: string,
 ) {
-  if (stationId !== 'BKP' || !isLoopPath(path, 'CCK')) return [];
-  const via =
-    serviceId === 'BPLRT_A' ? 'SNJ' : serviceId === 'BPLRT_B' ? 'PTR' : null;
-  const visits = path.flatMap((entry, index) =>
-    entry.stationId === stationId ? [index] : [],
-  );
-  // Fail closed if the canonical route no longer matches the reviewed legs.
-  if (
-    !via ||
-    visits.length !== 2 ||
-    path[visits[0] + 1]?.stationId !== via ||
-    path[visits[1] + 1]?.stationId !== 'PNX'
-  )
-    return [];
-  return [{ platformId: 'BKP_BPLRT_2', stationId: via }];
+  const visits = (path: ArrivalPath['entries']) =>
+    path.flatMap((entry, index) =>
+      entry.stationId === stationId && index < path.length - 1 ? [index] : [],
+    );
+  const result = new Map<
+    string,
+    { nextStopStationId: string; viaStationId?: string }[]
+  >();
+  for (const branch of branches) {
+    const destination = branch.entries.at(-1)?.stationId;
+    const branchVisits = visits(branch.entries);
+    if (
+      !destination ||
+      !isLoopPath(branch.entries, destination) ||
+      branchVisits.length < 2
+    )
+      continue;
+    const alternatives = branches.filter(
+      (other) =>
+        other.id !== branch.id &&
+        other.lineId === branch.lineId &&
+        other.entries.at(-1)?.stationId === destination &&
+        isLoopPath(other.entries, destination) &&
+        visits(other.entries).length === branchVisits.length,
+    );
+    result.set(
+      branch.id,
+      branchVisits.map((index, visit) => {
+        const remaining = branch.entries
+          .slice(index + 1)
+          .map((entry) => entry.stationId);
+        const viaStationId = alternatives.length
+          ? remaining.find((candidate, offset) =>
+              alternatives.every((other) => {
+                const otherVisit = visits(other.entries)[visit];
+                return (
+                  other.entries[otherVisit + offset + 1]?.stationId !==
+                  candidate
+                );
+              }),
+            )
+          : undefined;
+        return {
+          nextStopStationId: branch.entries[index + 1].stationId,
+          ...(viaStationId ? { viaStationId } : {}),
+        };
+      }),
+    );
+  }
+  return result;
 }

@@ -1,3 +1,4 @@
+import { ArrivalLoadingIndicator } from './ArrivalLoadingIndicator';
 import { ArrivalRefreshNotice } from './ArrivalRefreshNotice';
 import { useArrivalReportButton } from './ArrivalReports';
 import { ArrivalServiceHeading } from './ArrivalServiceHeading';
@@ -7,6 +8,7 @@ import { RecentCrowdArrival } from './CrowdArrivalReport';
 import {
   type ArrivalSummaryMember,
   sharedArrivalDisplay,
+  sharedDirectToDestination,
 } from './groupArrivalSummaries';
 import { ScheduledArrivalStatus } from './ScheduledArrivalStatus';
 import type { BranchArrivalState } from './stationArrivalRefresh';
@@ -39,9 +41,12 @@ export function ServiceArrivalSummary({
       !member.arrivalState || member.arrivalState.status === 'loading',
   );
   const sharedDisplay = sharedArrivalDisplay(members);
+  const services = members.map(({ arrivalTiming }) => arrivalTiming);
+  const directToDestination = sharedDirectToDestination(services);
   const heading = (
     <ArrivalServiceHeading
       timing={arrivalTiming}
+      directToDestination={directToDestination}
       additionalTimings={sharedArrivals.map(
         ({ arrivalTiming }) => arrivalTiming,
       )}
@@ -54,6 +59,9 @@ export function ServiceArrivalSummary({
         <ScheduledArrivalStatus
           data={sharedDisplay?.data ?? data}
           departureServices={sharedDisplay?.departureServices}
+          services={services}
+          showServiceMarkers={!directToDestination}
+          stackOnMobile={sharedArrivals.length > 0}
           heading={heading}
           reportButton={reportButton}
           loading={loading}
@@ -63,15 +71,19 @@ export function ServiceArrivalSummary({
       ) : (
         <ArrivalServiceRow
           heading={heading}
+          indicator={
+            loading && arrivalTiming.destinationStationId != null ? (
+              <ArrivalLoadingIndicator hasPreviousData={Boolean(data)} />
+            ) : null
+          }
           lineColor={lineColor}
           platformLabels={arrivalTiming.platformLabels}
+          stackOnMobile={sharedArrivals.length > 0}
         >
           {data?.source === 'unavailable' ||
-          arrivalTiming.destinationStationId == null ||
-          loading ? (
+          arrivalTiming.destinationStationId == null ? (
             <ArrivalTimingDisplay
-              hasPreviousData={Boolean(data)}
-              loading={loading && arrivalTiming.destinationStationId != null}
+              inlineReport={sharedArrivals.length > 0}
               reportButton={reportButton}
             >
               {(data?.source === 'unavailable' ||

@@ -7,7 +7,7 @@ type PlatformSignProps = {
 
 export function PlatformSign({ color, label }: PlatformSignProps) {
   return (
-    <span className="inline-flex">
+    <span className="flex">
       <span
         aria-hidden="true"
         className="flex h-7 min-w-6 shrink-0 flex-col items-center justify-center rounded-xs px-0.5 text-white shadow-sm"

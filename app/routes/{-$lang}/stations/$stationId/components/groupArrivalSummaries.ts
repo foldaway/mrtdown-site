@@ -15,6 +15,59 @@ export type ArrivalSummaryMember = {
   showReports?: boolean;
 };
 
+/** Compare visit order only within the same scheduled trip. */
+function scheduledVisitIndexes(
+  visits: NonNullable<ArrivalTiming['loopVisits']>,
+  timings: ScheduledResponse['timings'],
+) {
+  if (visits.length !== timings.length) return new Map<number, number>();
+  if (
+    timings.some(({ platforms }) => platforms.length !== 1) ||
+    new Set(timings.map(({ platforms }) => platforms[0]?.id)).size !==
+      timings.length
+  )
+    return new Map<number, number>();
+  const byTrip = new Map<string, Map<number, Set<bigint>>>();
+  for (const [index, { departures }] of timings.entries()) {
+    for (const departure of departures) {
+      if (!/^\d+$/.test(departure.stopSequence)) continue;
+      const key = JSON.stringify([
+        departure.manifestSha256,
+        departure.serviceDate,
+        departure.providerTripId,
+      ]);
+      const sequences = byTrip.get(key) ?? new Map<number, Set<bigint>>();
+      const atPlatform = sequences.get(index) ?? new Set<bigint>();
+      atPlatform.add(BigInt(departure.stopSequence));
+      sequences.set(index, atPlatform);
+      byTrip.set(key, sequences);
+    }
+  }
+  let order: number[] | undefined;
+  for (const sequences of byTrip.values()) {
+    if (sequences.size !== timings.length) continue;
+    if ([...sequences.values()].some((values) => values.size !== 1))
+      return new Map<number, number>();
+    const sorted = [...sequences]
+      .map(([index, values]) => ({ index, sequence: [...values][0] }))
+      .sort((a, b) =>
+        a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0,
+      );
+    if (
+      sorted.some(
+        (entry, index) =>
+          index > 0 && sorted[index - 1].sequence === entry.sequence,
+      )
+    )
+      return new Map<number, number>();
+    const nextOrder = sorted.map(({ index }) => index);
+    if (order?.some((index, visit) => index !== nextOrder[visit]))
+      return new Map<number, number>();
+    order = nextOrder;
+  }
+  return new Map(order?.map((index, visit) => [index, visit]) ?? []);
+}
+
 /** Share a display, never infer shared train identity from matching times. */
 export function groupArrivalSummaries(
   timings: ArrivalTiming[],
@@ -55,22 +108,27 @@ export function groupArrivalSummaries(
         ({ time }) => displayNow == null || Date.parse(time) > displayNow,
       ),
     );
+    const visitIndexes = scheduledVisitIndexes(
+      arrivalTiming.loopVisits ?? [],
+      data.timings,
+    );
     for (const [index, timing] of data.timings.entries()) {
-      const viaStations = timing.platforms.map(({ id }) =>
-        arrivalTiming.platformViaStations?.find(
-          ({ platformId }) => platformId === id,
-        ),
-      );
-      const via = viaStations[0];
-      const platformTiming =
-        via &&
-        viaStations.every((station) => station?.stationId === via.stationId)
+      const visitIndex = visitIndexes.get(index);
+      const visit =
+        visitIndex == null ? undefined : arrivalTiming.loopVisits?.[visitIndex];
+      const platformTiming = {
+        ...arrivalTiming,
+        ...(visit?.viaStationId && visit.viaStationName
           ? {
-              ...arrivalTiming,
-              viaStationId: via.stationId,
-              viaStationName: via.stationName,
+              viaStationId: visit.viaStationId,
+              viaStationName: visit.viaStationName,
             }
-          : arrivalTiming;
+          : {}),
+        nextStopStationId:
+          visit?.nextStopStationId ?? arrivalTiming.nextStopStationId,
+        nextStopStationName:
+          visit?.nextStopStationName ?? arrivalTiming.nextStopStationName,
+      };
       const platformMember: ArrivalSummaryMember = {
         arrivalTiming: platformTiming,
         arrivalState: { ...arrivalState, data: { ...data, timings: [timing] } },
@@ -87,9 +145,6 @@ export function groupArrivalSummaries(
       const key = JSON.stringify([
         data.scope.stationId,
         data.scope.lineId,
-        data.scope.destinationStationId,
-        arrivalTiming.isLoop ?? false,
-        arrivalTiming.viaStationId ?? null,
         timing.platforms.map(({ id }) => id).sort(),
         data.coverage.serviceDays.map(({ serviceDate, source }) => [
           serviceDate,
@@ -107,6 +162,23 @@ export function groupArrivalSummaries(
     }
   }
   return groups;
+}
+
+/** Shared services need no markers when each runs directly to one terminus. */
+export function sharedDirectToDestination(services: ArrivalTiming[]) {
+  const [first] = services;
+  const destinationId = first?.destinationStationId;
+  return (
+    services.length > 1 &&
+    destinationId != null &&
+    first.destinationName != null &&
+    services.every(
+      (service) =>
+        service.destinationStationId === destinationId &&
+        service.nextStopStationId === destinationId &&
+        service.viaStationId == null,
+    )
+  );
 }
 
 /** Combine time slots for display; original per-service responses stay intact. */
@@ -127,6 +199,7 @@ export function sharedArrivalDisplay(members: ArrivalSummaryMember[]) {
         departure.serviceDate,
         departure.manifestSha256,
         departure.snapshotSha256,
+        arrivalTiming.destinationStationId,
       ]);
       const matches = slots.get(key) ?? [];
       const match = matches.find(

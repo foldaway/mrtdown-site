@@ -46,15 +46,18 @@ Labels show the known destination and useful via point regardless of the loop
 query flag. Shared rows name the common destination once, then list each
 service's via point.
 
-The station guide can add a platform-specific direction to its canonical branch
-metadata. At Bukit Panjang, platform 2 shows “towards Choa Chu Kang · A via Senja
-· B via Petir”;
-platform 1 serves the common return towards Choa Chu Kang. The explicit
-`BKP_BPLRT_2` allocation follows `BP6_B` in the
-[original GTFS capture](https://sources.mrtdown.org/blobs/schedule/ceb07f9c91de86559212eb48c1feac6455452900fad49cf009414a66c2f17efe.zip).
-The hint requires the matching canonical loop legs and an active boarding
-platform for that service. Alternative platform sets receive it only when all
-platforms agree. It does not change scheduled departures or report scopes.
+For loops with repeated visits to a station, the guide compares the service
+paths to find the first distinguishing waypoint after each visit. It matches
+those visits to platform rows only when a scheduled trip calls at each distinct
+platform and comparable trips agree on their visit order. Stop sequences from
+different trips are never compared. For example, the outbound
+Bukit Panjang LRT visit shows via Senja or Petir; the return visit has no via.
+At South View, both services run directly to Choa Chu Kang from the return
+platform, so that row says “towards Choa Chu Kang (next station)” without service
+markers. A row with a known next station and no via keeps its terminal and adds
+the next station; when they are the same station, it uses the suffix instead.
+If the schedule cannot establish the visit order, the guide omits the
+platform-specific hint. These labels do not change departures or report scopes.
 
 ## Reporting an arrival
 
