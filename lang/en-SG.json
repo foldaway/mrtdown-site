@@ -398,6 +398,8 @@
   "station.arrivals.explainer": "Times come from a published timetable. Approximate scheduled times are less precise, and timetables may be incomplete. Check station displays for live times.",
   "station.arrivals.explainer_label": "How arrivals work",
   "station.arrivals.loading": "Checking timetable…",
+  "station.arrivals.next_station": "next station {station}",
+  "station.arrivals.next_station_suffix": "(next station)",
   "station.arrivals.no_upcoming_times": "No upcoming times",
   "station.arrivals.platform_alternatives": "Alternative platforms for the same train",
   "station.arrivals.refresh_failed": "Couldn’t load timetable",

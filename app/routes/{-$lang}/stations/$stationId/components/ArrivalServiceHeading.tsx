@@ -14,6 +14,7 @@ type ArrivalServiceHeadingProps = {
   timing: ArrivalTiming;
   additionalTimings?: ArrivalTiming[];
   showDirection?: boolean;
+  directToDestination?: boolean;
 };
 
 function serviceLabel(timing: ArrivalTiming, intl: IntlShape) {
@@ -24,6 +25,7 @@ export function ArrivalServiceHeading({
   timing,
   additionalTimings = [],
   showDirection = true,
+  directToDestination = false,
 }: ArrivalServiceHeadingProps) {
   const intl = useIntl();
   const entries = [
@@ -44,6 +46,13 @@ export function ArrivalServiceHeading({
   const hasDirection =
     showDirection &&
     entries.some((item) => directionViaId(item) || item.destinationName);
+  const hasVia = entries.some((item) => directionViaId(item));
+  const sharedNextStop =
+    entries.every(
+      (item) =>
+        item.nextStopStationId != null &&
+        item.nextStopStationId === timing.nextStopStationId,
+    ) && !hasVia;
 
   return (
     <div className="leading-snug">
@@ -52,11 +61,15 @@ export function ArrivalServiceHeading({
           <FormattedList
             type="conjunction"
             style="narrow"
-            value={entries.map((item, index) => (
-              <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
-                {serviceLabel(item, intl)}
-              </MarkedText>
-            ))}
+            value={entries.map((item, index) =>
+              directToDestination ? (
+                serviceLabel(item, intl)
+              ) : (
+                <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
+                  {serviceLabel(item, intl)}
+                </MarkedText>
+              ),
+            )}
           />
         ) : (
           serviceLabel(timing, intl)
@@ -67,7 +80,7 @@ export function ArrivalServiceHeading({
           {commonDestination ? (
             <>
               <ArrivalDestination timing={timing} />
-              {entries.some((item) => directionViaId(item)) && (
+              {hasVia && (
                 <>
                   {' · '}
                   <FormattedList
@@ -88,6 +101,7 @@ export function ArrivalServiceHeading({
                   />
                 </>
               )}
+              {sharedNextStop && <ArrivalNextStation timing={timing} />}
             </>
           ) : combined ? (
             <FormattedList
@@ -144,6 +158,7 @@ function ArrivalDirection({ timing }: ArrivalDirectionProps) {
           <ArrivalVia timing={timing} />
         </>
       )}
+      {!viaId && <ArrivalNextStation timing={timing} />}
     </>
   );
 }
@@ -168,6 +183,38 @@ function ArrivalVia({ timing }: ArrivalViaProps) {
 }
 
 type ArrivalDestinationProps = { timing: ArrivalTiming };
+
+function ArrivalNextStation({ timing }: ArrivalDestinationProps) {
+  if (!timing.nextStopStationId) return null;
+  if (timing.nextStopStationId === timing.destinationStationId)
+    return (
+      <>
+        {' '}
+        <FormattedMessage
+          id="station.arrivals.next_station_suffix"
+          defaultMessage="(next station)"
+        />
+      </>
+    );
+  if (!timing.nextStopStationName) return null;
+  return (
+    <>
+      {' · '}
+      <FormattedMessage
+        id="station.arrivals.next_station"
+        defaultMessage="next station {station}"
+        values={{
+          station: (
+            <DirectionStation
+              stationId={timing.nextStopStationId}
+              name={timing.nextStopStationName}
+            />
+          ),
+        }}
+      />
+    </>
+  );
+}
 
 function ArrivalDestination({ timing }: ArrivalDestinationProps) {
   return (

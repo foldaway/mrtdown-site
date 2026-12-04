@@ -147,12 +147,13 @@ describe('station guide arrival sources', () => {
         destinationStationId: 'CCK',
         destinationName: stationName('Choa Chu Kang'),
         isLoop: true as const,
-        platformViaStations: [
+        loopVisits: [
           {
-            platformId: 'BKP_BPLRT_2',
-            stationId: service.viaId,
-            stationName: stationName(service.viaName),
+            nextStopStationId: service.viaId,
+            viaStationId: service.viaId,
+            viaStationName: stationName(service.viaName),
           },
+          { nextStopStationId: 'PNX' },
         ],
       }));
       const states: ArrivalStates = Object.fromEntries(
@@ -175,6 +176,10 @@ describe('station guide arrival sources', () => {
               coverage: { ...scheduled.coverage, complete },
               timings: scheduled.timings.map((platform, index) => ({
                 ...platform,
+                departures: platform.departures.map((departure) => ({
+                  ...departure,
+                  stopSequence: index === 0 ? '14' : '6',
+                })),
                 platforms: [
                   { id: `BKP_BPLRT_${index + 1}`, label: String(index + 1) },
                 ],
@@ -336,12 +341,13 @@ describe('station guide arrival sources', () => {
       destinationStationId: 'CCK',
       destinationName: stationName('Choa Chu Kang'),
       isLoop: true as const,
-      platformViaStations: [
+      loopVisits: [
         {
-          platformId: 'BKP_BPLRT_2',
-          stationId: service.viaId,
-          stationName: stationName(service.viaName),
+          nextStopStationId: service.viaId,
+          viaStationId: service.viaId,
+          viaStationName: stationName(service.viaName),
         },
+        { nextStopStationId: 'PNX' },
       ],
     }));
     const states: ArrivalStates = Object.fromEntries(
@@ -364,6 +370,10 @@ describe('station guide arrival sources', () => {
             },
             timings: scheduled.timings.map((platform, index) => ({
               ...platform,
+              departures: platform.departures.map((departure) => ({
+                ...departure,
+                stopSequence: index === 0 ? '14' : '6',
+              })),
               platforms: [
                 { id: `BKP_BPLRT_${index + 1}`, label: String(index + 1) },
               ],
@@ -426,6 +436,152 @@ describe('station guide arrival sources', () => {
         .arrivalTiming.viaStationId,
     ).toBeUndefined();
   });
+
+  it.each([
+    {
+      stationId: 'SHV',
+      nextStop: 'KTH',
+      returnNextStop: 'CCK',
+      returnNextStopName: 'Choa Chu Kang',
+      outboundSequence: '2',
+      returnSequence: '18',
+    },
+    {
+      stationId: 'KTH',
+      nextStop: 'TKW',
+      returnNextStop: 'SHV',
+      returnNextStopName: 'South View',
+      outboundSequence: '3',
+      returnSequence: '17',
+    },
+    {
+      stationId: 'TKW',
+      nextStop: 'PNX',
+      returnNextStop: 'KTH',
+      returnNextStopName: 'Keat Hong',
+      outboundSequence: '4',
+      returnSequence: '16',
+    },
+    {
+      stationId: 'PNX',
+      nextStop: 'BKP',
+      returnNextStop: 'TKW',
+      returnNextStopName: 'Teck Whye',
+      outboundSequence: '5',
+      returnSequence: '15',
+    },
+  ])(
+    'uses scheduled platform visits for $stationId directions',
+    ({
+      stationId,
+      nextStop,
+      returnNextStop,
+      returnNextStopName,
+      outboundSequence,
+      returnSequence,
+    }) => {
+      if (scheduled.source !== 'scheduled') throw new Error('fixture');
+      const stationName = (value: string) => ({
+        ...display.destinationName,
+        'en-SG': value,
+      });
+      const branches = [
+        {
+          serviceId: 'BPLRT_A',
+          name: 'Service A',
+          viaId: 'SNJ',
+          viaName: 'Senja',
+        },
+        {
+          serviceId: 'BPLRT_B',
+          name: 'Service B',
+          viaId: 'PTR',
+          viaName: 'Petir',
+        },
+      ].map((service) => ({
+        ...timing,
+        lineId: 'BPLRT',
+        serviceId: service.serviceId,
+        serviceName: stationName(service.name),
+        destinationStationId: 'CCK',
+        destinationName: stationName('Choa Chu Kang'),
+        isLoop: true as const,
+        loopVisits: [
+          {
+            nextStopStationId: nextStop,
+            viaStationId: service.viaId,
+            viaStationName: stationName(service.viaName),
+          },
+          {
+            nextStopStationId: returnNextStop,
+            nextStopStationName: stationName(returnNextStopName),
+          },
+        ],
+      }));
+      const states: ArrivalStates = Object.fromEntries(
+        branches.map((branch) => [
+          arrivalBranchKey(branch.lineId, branch.serviceId, 'CCK'),
+          {
+            status: 'ready',
+            data: {
+              ...scheduled,
+              scope: {
+                stationId,
+                lineId: 'BPLRT',
+                serviceId: branch.serviceId,
+                destinationStationId: 'CCK',
+              },
+              timings: scheduled.timings.map((platform, index) => ({
+                ...platform,
+                departures: platform.departures.map((departure) => ({
+                  ...departure,
+                  stopSequence: index === 0 ? returnSequence : outboundSequence,
+                })),
+                platforms: [
+                  {
+                    id: `${stationId}_BPLRT_${index + 1}`,
+                    label: String(index + 1),
+                  },
+                ],
+              })),
+            },
+          },
+        ]),
+      );
+      const groups = groupArrivalSummaries(branches, states, null);
+      expect(groups.map((group) => group.length)).toEqual([2, 2]);
+      const renderGroup = (index: number) => {
+        const [first, ...sharedArrivals] = groups[index];
+        return renderToStaticMarkup(
+          <IntlProvider locale="en-SG" defaultLocale="en-SG">
+            <ServiceArrivalSummary
+              {...first}
+              sharedArrivals={sharedArrivals}
+              lineColor="#748477"
+              now={null}
+            />
+          </IntlProvider>,
+        );
+      };
+      const platform1 = renderGroup(0);
+      if (stationId === 'SHV') {
+        expect(platform1).toContain(
+          'towards <span data-station-id="CCK">Choa Chu Kang</span> (next station)',
+        );
+        expect(platform1).not.toContain('data-slot="icon"');
+      } else {
+        expect(platform1).not.toContain('via <span');
+        expect(platform1).toContain(
+          `next station <span data-station-id="${returnNextStop}">${returnNextStopName}</span>`,
+        );
+        expect(platform1).toContain('data-slot="icon"');
+      }
+      const platform2 = renderGroup(1);
+      expect(platform2).toContain('via <span data-station-id="SNJ">Senja');
+      expect(platform2).toContain('via <span data-station-id="PTR">Petir');
+      expect(platform2).toContain('data-slot="icon"');
+    },
+  );
 
   it('keeps report popup triggers on the right rows when platforms expire and shared groups split', () => {
     if (scheduled.source !== 'scheduled') throw new Error('fixture');

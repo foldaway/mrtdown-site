@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  loopPlatformViaStations,
+  arrivalNextStops,
   loopViaStationId,
+  loopVisitDirections,
   nonLoopViaStationIds,
 } from './stationArrivalBranches';
 
@@ -21,78 +22,68 @@ describe('loop arrival direction labels', () => {
     expect(loopViaStationId(path, 'unknown')).toBeUndefined();
   });
 
-  it('identifies the outbound platform separately from the returning visit', () => {
-    expect(loopPlatformViaStations(path, 'BPLRT_A', 'BKP')).toEqual([
-      { platformId: 'BKP_BPLRT_2', stationId: 'SNJ' },
-    ]);
-    const serviceB = [
-      'CCK',
-      'PNX',
-      'BKP',
-      'PTR',
-      'SNJ',
-      'BKP',
-      'PNX',
-      'CCK',
-    ].map((stationId) => ({ stationId }));
-    expect(loopPlatformViaStations(serviceB, 'BPLRT_B', 'BKP')).toEqual([
-      { platformId: 'BKP_BPLRT_2', stationId: 'PTR' },
-    ]);
+  it('finds distinguishing waypoints for each visit before the loops rejoin', () => {
+    const shared = ['CCK', 'SHV', 'KTH', 'TKW', 'PNX', 'BKP'];
+    const returnLeg = ['BKP', 'PNX', 'TKW', 'KTH', 'SHV', 'CCK'];
+    const branches = [
+      { id: 'a', via: 'SNJ', other: 'PTR' },
+      { id: 'b', via: 'PTR', other: 'SNJ' },
+    ].map(({ id, via, other }) => ({
+      id,
+      lineId: 'line',
+      entries: [...shared, via, other, ...returnLeg].map((stationId) => ({
+        stationId,
+      })),
+    }));
+    for (const stationId of ['SHV', 'KTH', 'TKW', 'PNX', 'BKP']) {
+      const directions = loopVisitDirections(branches, stationId);
+      expect(directions.get('a')).toEqual([
+        {
+          nextStopStationId:
+            branches[0].entries[shared.indexOf(stationId) + 1].stationId,
+          viaStationId: 'SNJ',
+        },
+        {
+          nextStopStationId:
+            branches[0].entries[
+              branches[0].entries.findLastIndex(
+                (entry) => entry.stationId === stationId,
+              ) + 1
+            ].stationId,
+        },
+      ]);
+      expect(directions.get('b')?.[0].viaStationId).toBe('PTR');
+      expect(directions.get('b')?.[1].viaStationId).toBeUndefined();
+    }
+    expect(
+      loopVisitDirections([branches[0]], 'SHV').get('a')?.[0].viaStationId,
+    ).toBeUndefined();
+    expect(loopVisitDirections(branches, 'SNJ').size).toBe(0);
+  });
+});
+
+describe('arrival next stops', () => {
+  const path = [
+    'CCK',
+    'SHV',
+    'KTH',
+    'BKP',
+    'SNJ',
+    'BKP',
+    'KTH',
+    'SHV',
+    'CCK',
+  ].map((stationId) => ({ stationId }));
+
+  it('assigns the direct return leg to the other reviewed platform', () => {
+    expect(arrivalNextStops(path, 'SHV')).toEqual({});
+    expect(arrivalNextStops(path, 'CCK')).toEqual({});
   });
 
-  it('shows the loop waypoint only on South View outbound platform 2', () => {
-    const southViewPath = [
-      'CCK',
-      'SHV',
-      'KTH',
-      'TKW',
-      'PNX',
-      'BKP',
-      'SNJ',
-      'PTR',
-      'BKP',
-      'PNX',
-      'TKW',
-      'KTH',
-      'SHV',
-      'CCK',
-    ].map((stationId) => ({ stationId }));
-    expect(loopPlatformViaStations(southViewPath, 'BPLRT_A', 'SHV')).toEqual([
-      { platformId: 'SHV_BPLRT_2', stationId: 'SNJ' },
-    ]);
-    expect(
-      loopPlatformViaStations(
-        southViewPath.map((entry) =>
-          entry.stationId === 'SNJ'
-            ? { stationId: 'PTR' }
-            : entry.stationId === 'PTR'
-              ? { stationId: 'SNJ' }
-              : entry,
-        ),
-        'BPLRT_B',
-        'SHV',
-      ),
-    ).toEqual([{ platformId: 'SHV_BPLRT_2', stationId: 'PTR' }]);
-    expect(
-      loopPlatformViaStations(southViewPath.slice(2), 'BPLRT_A', 'SHV'),
-    ).toEqual([]);
-    expect(
-      loopPlatformViaStations(southViewPath, 'other-service', 'SHV'),
-    ).toEqual([]);
-    expect(loopPlatformViaStations(southViewPath, 'BPLRT_B', 'SHV')).toEqual(
-      [],
-    );
-  });
-
-  it('does not apply the allocation to unknown or changed routes', () => {
-    expect(loopPlatformViaStations(path, 'other-service', 'BKP')).toEqual([]);
-    expect(loopPlatformViaStations(path, 'BPLRT_A', 'PNX')).toEqual([]);
-    expect(
-      loopPlatformViaStations(path.slice(0, -1), 'BPLRT_A', 'BKP'),
-    ).toEqual([]);
-    expect(
-      loopPlatformViaStations(path.toReversed(), 'BPLRT_A', 'BKP'),
-    ).toEqual([]);
+  it('uses the next path entry for a unique boarding visit', () => {
+    expect(arrivalNextStops(path, 'SNJ')).toEqual({
+      nextStopStationId: 'BKP',
+    });
   });
 });
 

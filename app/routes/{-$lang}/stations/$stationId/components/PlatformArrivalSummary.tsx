@@ -7,6 +7,7 @@ import { RecentCrowdArrival } from './CrowdArrivalReport';
 import {
   type ArrivalSummaryMember,
   sharedArrivalDisplay,
+  sharedDirectToDestination,
 } from './groupArrivalSummaries';
 import { ScheduledArrivalStatus } from './ScheduledArrivalStatus';
 import type { BranchArrivalState } from './stationArrivalRefresh';
@@ -40,9 +41,11 @@ export function ServiceArrivalSummary({
   );
   const sharedDisplay = sharedArrivalDisplay(members);
   const services = members.map(({ arrivalTiming }) => arrivalTiming);
+  const directToDestination = sharedDirectToDestination(services);
   const heading = (
     <ArrivalServiceHeading
       timing={arrivalTiming}
+      directToDestination={directToDestination}
       additionalTimings={sharedArrivals.map(
         ({ arrivalTiming }) => arrivalTiming,
       )}
@@ -56,6 +59,7 @@ export function ServiceArrivalSummary({
           data={sharedDisplay?.data ?? data}
           departureServices={sharedDisplay?.departureServices}
           services={services}
+          showServiceMarkers={!directToDestination}
           stackOnMobile={sharedArrivals.length > 0}
           heading={heading}
           reportButton={reportButton}

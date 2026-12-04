@@ -29,6 +29,7 @@ type ScheduledArrivalStatusProps = {
   now: number | null;
   departureServices?: ReadonlyMap<ScheduledDeparture, ArrivalTiming[]>;
   services?: ArrivalTiming[];
+  showServiceMarkers?: boolean;
   stackOnMobile?: boolean;
 };
 
@@ -41,6 +42,7 @@ export function ScheduledArrivalStatus({
   now,
   departureServices,
   services = [],
+  showServiceMarkers = true,
   stackOnMobile,
 }: ScheduledArrivalStatusProps) {
   const intl = useIntl();
@@ -92,12 +94,14 @@ export function ScheduledArrivalStatus({
     <div className="space-y-1">
       {timings.map((timing, index) => {
         const departures = timing.departures.slice(0, 3);
-        const markers = buildDepartureMarkers(
-          departures,
-          departureServices,
-          services,
-          intl.locale,
-        );
+        const markers = showServiceMarkers
+          ? buildDepartureMarkers(
+              departures,
+              departureServices,
+              services,
+              intl.locale,
+            )
+          : departures.map(() => []);
         return (
           <div
             className="border-gray-200 dark:border-gray-700 [&+&]:border-t [&+&]:pt-1"

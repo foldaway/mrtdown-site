@@ -33,9 +33,10 @@ import {
   type PublicCrowdReportSignal,
 } from '~/util/crowdReports';
 import {
+  arrivalNextStops,
   isLoopPath,
-  loopPlatformViaStations,
   loopViaStationId,
+  loopVisitDirections,
   nonLoopViaStationIds,
   type StationArrivalBranch,
 } from '~/util/stationArrivalBranches';
@@ -535,6 +536,7 @@ export async function getStationProfileReadModel(
     }
   }
   const nonLoopVias = nonLoopViaStationIds(arrivalBranches, station.id);
+  const loopVisitsByService = loopVisitDirections(arrivalBranches, station.id);
   const arrivalDirections = arrivalBranches.map((branch) => {
     const destination = branch.entries.at(-1);
     const isLoop =
@@ -542,27 +544,27 @@ export async function getStationProfileReadModel(
     const viaStationId = isLoop
       ? loopViaStationId(branch.entries, station.id)
       : nonLoopVias.get(branch.id);
-    const platformViaStations = isLoop
-      ? loopPlatformViaStations(branch.entries, branch.id, station.id).filter(
-          ({ platformId }) =>
-            platforms.some(
-              (platform) =>
-                platform.id === platformId &&
-                platform.boardingStatus == null &&
-                platform.serviceIds.includes(branch.id),
-            ),
-        )
-      : [];
-    return { branch, destination, isLoop, viaStationId, platformViaStations };
+    const loopVisits = loopVisitsByService.get(branch.id) ?? [];
+    const nextStops = arrivalNextStops(branch.entries, station.id);
+    return {
+      branch,
+      destination,
+      isLoop,
+      viaStationId,
+      loopVisits,
+      nextStops,
+    };
   });
   const arrivalStationIds = [
     ...new Set(
       arrivalDirections.flatMap(
-        ({ destination, viaStationId, platformViaStations }) =>
+        ({ destination, viaStationId, loopVisits, nextStops }) =>
           [
             destination?.stationId,
             viaStationId,
-            ...platformViaStations.map(({ stationId }) => stationId),
+            nextStops.nextStopStationId,
+            ...loopVisits.map(({ viaStationId }) => viaStationId),
+            ...loopVisits.map(({ nextStopStationId }) => nextStopStationId),
           ].filter((stationId): stationId is string => stationId != null),
       ),
     ),
@@ -572,7 +574,7 @@ export async function getStationProfileReadModel(
     arrivalStationRows.map(({ id, name }) => [id, parseTranslations(name)]),
   );
   const arrivalServices = arrivalDirections.map(
-    ({ branch, destination, isLoop, viaStationId, platformViaStations }) => {
+    ({ branch, destination, isLoop, viaStationId, loopVisits, nextStops }) => {
       const viaStationName = viaStationId
         ? arrivalStationNames.get(viaStationId)
         : undefined;
@@ -585,20 +587,36 @@ export async function getStationProfileReadModel(
         destinationName: destination
           ? (arrivalStationNames.get(destination.stationId) ?? null)
           : null,
+        ...nextStops,
+        ...(nextStops.nextStopStationId &&
+        arrivalStationNames.get(nextStops.nextStopStationId)
+          ? {
+              nextStopStationName: arrivalStationNames.get(
+                nextStops.nextStopStationId,
+              ),
+            }
+          : {}),
         ...(isLoop ? { isLoop: true as const } : {}),
         ...(viaStationId && viaStationName
           ? { viaStationId, viaStationName }
           : {}),
-        ...(platformViaStations.length
+        ...(loopVisits.length
           ? {
-              platformViaStations: platformViaStations.flatMap(
-                ({ platformId, stationId }) => {
-                  const stationName = arrivalStationNames.get(stationId);
-                  return stationName
-                    ? [{ platformId, stationId, stationName }]
-                    : [];
-                },
-              ),
+              loopVisits: loopVisits.map((visit) => ({
+                nextStopStationId: visit.nextStopStationId,
+                nextStopStationName: arrivalStationNames.get(
+                  visit.nextStopStationId,
+                ),
+                ...(visit.viaStationId &&
+                arrivalStationNames.get(visit.viaStationId)
+                  ? {
+                      viaStationId: visit.viaStationId,
+                      viaStationName: arrivalStationNames.get(
+                        visit.viaStationId,
+                      ),
+                    }
+                  : {}),
+              })),
             }
           : {}),
       };

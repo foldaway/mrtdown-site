@@ -398,6 +398,8 @@
   "station.arrivals.explainer": "时间来自已发布的时刻表。估计时间的精确度较低，时刻表也可能不完整。实时信息请查看车站显示屏。",
   "station.arrivals.explainer_label": "到站时间说明",
   "station.arrivals.loading": "正在查看时刻表…",
+  "station.arrivals.next_station": "下一站：{station}",
+  "station.arrivals.next_station_suffix": "（下一站）",
   "station.arrivals.no_upcoming_times": "暂无后续时刻",
   "station.arrivals.platform_alternatives": "同一班列车的备选站台",
   "station.arrivals.refresh_failed": "无法加载时刻表",

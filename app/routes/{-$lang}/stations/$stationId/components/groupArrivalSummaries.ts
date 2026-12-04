@@ -15,6 +15,42 @@ export type ArrivalSummaryMember = {
   showReports?: boolean;
 };
 
+/** Match ordered path visits to platforms only when scheduled sequences separate. */
+function scheduledVisitIndexes(
+  visits: NonNullable<ArrivalTiming['loopVisits']>,
+  timings: ScheduledResponse['timings'],
+) {
+  if (visits.length !== timings.length) return new Map<number, number>();
+  const ranges = timings.map(({ departures, platforms }, index) => {
+    const sequences = departures.map(({ stopSequence }) =>
+      /^\d+$/.test(stopSequence) ? Number(stopSequence) : Number.NaN,
+    );
+    return {
+      index,
+      min: Math.min(...sequences),
+      max: Math.max(...sequences),
+      valid:
+        platforms.length === 1 &&
+        sequences.length > 0 &&
+        sequences.every(Number.isSafeInteger),
+    };
+  });
+  if (
+    ranges.some(({ valid }) => !valid) ||
+    new Set(timings.map(({ platforms }) => platforms[0]?.id)).size !==
+      timings.length
+  )
+    return new Map<number, number>();
+  ranges.sort((a, b) => a.min - b.min);
+  if (
+    ranges.some(
+      (range, index) => index > 0 && ranges[index - 1].max >= range.min,
+    )
+  )
+    return new Map<number, number>();
+  return new Map(ranges.map(({ index }, visit) => [index, visit]));
+}
+
 /** Share a display, never infer shared train identity from matching times. */
 export function groupArrivalSummaries(
   timings: ArrivalTiming[],
@@ -55,22 +91,27 @@ export function groupArrivalSummaries(
         ({ time }) => displayNow == null || Date.parse(time) > displayNow,
       ),
     );
+    const visitIndexes = scheduledVisitIndexes(
+      arrivalTiming.loopVisits ?? [],
+      data.timings,
+    );
     for (const [index, timing] of data.timings.entries()) {
-      const viaStations = timing.platforms.map(({ id }) =>
-        arrivalTiming.platformViaStations?.find(
-          ({ platformId }) => platformId === id,
-        ),
-      );
-      const via = viaStations[0];
-      const platformTiming =
-        via &&
-        viaStations.every((station) => station?.stationId === via.stationId)
+      const visitIndex = visitIndexes.get(index);
+      const visit =
+        visitIndex == null ? undefined : arrivalTiming.loopVisits?.[visitIndex];
+      const platformTiming = {
+        ...arrivalTiming,
+        ...(visit?.viaStationId && visit.viaStationName
           ? {
-              ...arrivalTiming,
-              viaStationId: via.stationId,
-              viaStationName: via.stationName,
+              viaStationId: visit.viaStationId,
+              viaStationName: visit.viaStationName,
             }
-          : arrivalTiming;
+          : {}),
+        nextStopStationId:
+          visit?.nextStopStationId ?? arrivalTiming.nextStopStationId,
+        nextStopStationName:
+          visit?.nextStopStationName ?? arrivalTiming.nextStopStationName,
+      };
       const platformMember: ArrivalSummaryMember = {
         arrivalTiming: platformTiming,
         arrivalState: { ...arrivalState, data: { ...data, timings: [timing] } },
@@ -104,6 +145,23 @@ export function groupArrivalSummaries(
     }
   }
   return groups;
+}
+
+/** Shared services need no markers when each runs directly to one terminus. */
+export function sharedDirectToDestination(services: ArrivalTiming[]) {
+  const [first] = services;
+  const destinationId = first?.destinationStationId;
+  return (
+    services.length > 1 &&
+    destinationId != null &&
+    first.destinationName != null &&
+    services.every(
+      (service) =>
+        service.destinationStationId === destinationId &&
+        service.nextStopStationId === destinationId &&
+        service.viaStationId == null,
+    )
+  );
 }
 
 /** Combine time slots for display; original per-service responses stay intact. */

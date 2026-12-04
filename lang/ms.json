@@ -398,6 +398,8 @@
   "station.arrivals.explainer": "Waktu diambil daripada jadual yang diterbitkan. Waktu anggaran kurang tepat dan jadual mungkin tidak lengkap. Semak paparan stesen untuk waktu sebenar.",
   "station.arrivals.explainer_label": "Tentang waktu ketibaan",
   "station.arrivals.loading": "Menyemak jadual…",
+  "station.arrivals.next_station": "stesen seterusnya {station}",
+  "station.arrivals.next_station_suffix": "(stesen seterusnya)",
   "station.arrivals.no_upcoming_times": "Tiada waktu seterusnya",
   "station.arrivals.platform_alternatives": "Platform alternatif untuk tren yang sama",
   "station.arrivals.refresh_failed": "Jadual tidak dapat dimuatkan",
