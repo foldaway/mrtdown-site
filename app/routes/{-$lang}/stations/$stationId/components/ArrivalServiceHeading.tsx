@@ -83,7 +83,7 @@ export function ArrivalServiceHeading({
               <ArrivalDestination timing={timing} />
               {hasVia && (
                 <>
-                  {' · '}
+                  {' • '}
                   <FormattedList
                     type="conjunction"
                     style="narrow"
@@ -200,7 +200,7 @@ function ArrivalNextStation({ timing }: ArrivalDestinationProps) {
   if (!timing.nextStopStationName) return null;
   return (
     <>
-      {' · '}
+      {' • '}
       <FormattedMessage
         id="station.arrivals.next_station"
         defaultMessage="next station {station}"
