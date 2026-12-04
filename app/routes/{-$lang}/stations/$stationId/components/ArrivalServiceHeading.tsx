@@ -1,3 +1,4 @@
+import { ArrowRightCircleIcon } from '@heroicons/react/20/solid';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
@@ -217,38 +218,60 @@ function ArrivalNextStation({ timing }: ArrivalDestinationProps) {
 }
 
 function ArrivalDestination({ timing }: ArrivalDestinationProps) {
+  const intl = useIntl();
+  const stationName = timing.destinationName
+    ? getLocalizedTranslation(timing.destinationName, intl.locale)
+    : null;
+  if (!stationName) return null;
   return (
-    <FormattedMessage
-      id="station.arrivals.towards"
-      defaultMessage="towards {station}"
-      values={{
-        station: (
-          <DirectionStation
-            stationId={timing.destinationStationId}
-            name={timing.destinationName}
-          />
-        ),
-      }}
-    />
+    <span className="inline-flex items-center gap-1 align-middle">
+      <ArrowRightCircleIcon
+        aria-hidden="true"
+        className="size-3.5 shrink-0"
+        data-slot="direction"
+      />
+      <DirectionStation
+        accessibleLabel={intl.formatMessage(
+          {
+            id: 'station.arrivals.towards',
+            defaultMessage: 'towards {station}',
+          },
+          { station: stationName },
+        )}
+        stationId={timing.destinationStationId}
+        name={timing.destinationName}
+      />
+    </span>
   );
 }
 
 type DirectionStationProps = {
+  accessibleLabel?: string;
   stationId?: string | null;
   name?: ArrivalTiming['destinationName'];
 };
 
-function DirectionStation({ stationId, name }: DirectionStationProps) {
+function DirectionStation({
+  accessibleLabel,
+  stationId,
+  name,
+}: DirectionStationProps) {
   const intl = useIntl();
   const label = name ? getLocalizedTranslation(name, intl.locale) : null;
   return label && stationId ? (
     <Link
+      aria-label={accessibleLabel}
       className="underline decoration-gray-400 underline-offset-2 hover:decoration-current dark:decoration-gray-500"
       params={{ stationId }}
       to="/{-$lang}/stations/$stationId"
     >
       {label}
     </Link>
+  ) : accessibleLabel ? (
+    <>
+      <span className="sr-only">{accessibleLabel}</span>
+      <span aria-hidden="true">{label}</span>
+    </>
   ) : (
     label
   );

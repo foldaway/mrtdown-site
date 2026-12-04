@@ -31,10 +31,21 @@ import { TimetableSources } from './TimetableSources';
 type MockLinkProps = {
   children: React.ReactNode;
   params?: { stationId?: string };
+  'aria-label'?: string;
 };
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, params }: MockLinkProps) => (
-    <span data-station-id={params?.stationId}>{children}</span>
+  Link: ({
+    children,
+    params,
+    'aria-label': accessibleLabel,
+  }: MockLinkProps) => (
+    <a
+      href="/stations"
+      aria-label={accessibleLabel}
+      data-station-id={params?.stationId}
+    >
+      {children}
+    </a>
   ),
 }));
 const scheduled = serializeStationArrivalsV2({
@@ -219,10 +230,13 @@ describe('station guide arrival sources', () => {
         </IntlProvider>,
       );
       expect(html).toContain(
-        'towards <span data-station-id="CCK">Choa Chu Kang</span> via <span data-station-id="SNJ">Senja</span>',
+        'aria-label="towards Choa Chu Kang" data-station-id="CCK">Choa Chu Kang</a>',
       );
       expect(html).toContain(
-        'towards <span data-station-id="CCK">Choa Chu Kang</span> via <span data-station-id="PTR">Petir</span>',
+        'via <a href="/stations" data-station-id="SNJ">Senja</a>',
+      );
+      expect(html).toContain(
+        'via <a href="/stations" data-station-id="PTR">Petir</a>',
       );
       if (status === 'error') {
         expect(html).toContain('Showing the last known response');
@@ -247,7 +261,7 @@ describe('station guide arrival sources', () => {
         </IntlProvider>,
       );
     expect(render(viaTiming)).toContain(
-      `towards <span data-station-id="${timing.destinationStationId}">Destination</span> via <span data-station-id="waypoint">Waypoint</span>`,
+      `aria-label="towards Destination" data-station-id="${timing.destinationStationId}">Destination</a></span> via <a href="/stations" data-station-id="waypoint">Waypoint</a>`,
     );
     expect(
       render({
@@ -258,7 +272,9 @@ describe('station guide arrival sources', () => {
     expect(render({ ...viaTiming, viaStationName: undefined })).not.toContain(
       'via ',
     );
-    expect(render(timing)).toContain('towards ');
+    expect(render(timing)).toContain('data-slot="direction"');
+    expect(render(timing)).toContain('aria-label="towards Destination"');
+    expect(render(timing).replace(/<[^>]*>/g, '')).not.toContain('towards');
     expect(render(timing)).not.toContain('via ');
   });
 
@@ -277,11 +293,21 @@ describe('station guide arrival sources', () => {
       ['zh-Hans', '主干线（往东方向）'],
     ]) {
       const html = renderToStaticMarkup(
-        <IntlProvider locale={locale} defaultLocale="en-SG">
+        <IntlProvider
+          locale={locale}
+          defaultLocale="en-SG"
+          messages={{
+            'station.arrivals.towards':
+              locale === 'zh-Hans' ? '开往{station}' : 'towards {station}',
+          }}
+        >
           <ArrivalServiceHeading timing={eastbound} />
         </IntlProvider>,
       );
       expect(html).toContain(`>${name}</p>`);
+      expect(html).toContain(
+        `aria-label="${locale === 'zh-Hans' ? '开往Destination' : 'towards Destination'}"`,
+      );
     }
   });
 
@@ -303,12 +329,12 @@ describe('station guide arrival sources', () => {
         <ArrivalServiceHeading timing={first} additionalTimings={[second]} />
       </IntlProvider>,
     );
-    expect(html.match(/towards /g)).toHaveLength(1);
+    expect(html.match(/aria-label="towards /g)).toHaveLength(1);
     expect(html).toContain(
-      'via <span data-station-id="via-a">Waypoint A</span>',
+      'via <a href="/stations" data-station-id="via-a">Waypoint A</a>',
     );
     expect(html).toContain(
-      'via <span data-station-id="via-b">Waypoint B</span>',
+      'via <a href="/stations" data-station-id="via-b">Waypoint B</a>',
     );
   });
 
@@ -398,11 +424,13 @@ describe('station guide arrival sources', () => {
         ))}
       </IntlProvider>,
     );
-    expect(
-      html.match(/towards <span data-station-id="CCK">Choa Chu Kang/g),
-    ).toHaveLength(2);
-    expect(html).toContain('via <span data-station-id="SNJ">Senja</span>');
-    expect(html).toContain('via <span data-station-id="PTR">Petir</span>');
+    expect(html.match(/aria-label="towards Choa Chu Kang"/g)).toHaveLength(2);
+    expect(html).toContain(
+      'via <a href="/stations" data-station-id="SNJ">Senja</a>',
+    );
+    expect(html).toContain(
+      'via <a href="/stations" data-station-id="PTR">Petir</a>',
+    );
     expect(
       html.match(/>Service A<span class="ms-1 inline-flex align-middle">/g),
     ).toHaveLength(2);
@@ -566,19 +594,23 @@ describe('station guide arrival sources', () => {
       const platform1 = renderGroup(0);
       if (stationId === 'SHV') {
         expect(platform1).toContain(
-          'towards <span data-station-id="CCK">Choa Chu Kang</span> (next station)',
+          'aria-label="towards Choa Chu Kang" data-station-id="CCK">Choa Chu Kang</a></span> (next station)',
         );
         expect(platform1).not.toContain('data-slot="icon"');
       } else {
         expect(platform1).not.toContain('via <span');
         expect(platform1).toContain(
-          `next station <span data-station-id="${returnNextStop}">${returnNextStopName}</span>`,
+          `next station <a href="/stations" data-station-id="${returnNextStop}">${returnNextStopName}</a>`,
         );
         expect(platform1).toContain('data-slot="icon"');
       }
       const platform2 = renderGroup(1);
-      expect(platform2).toContain('via <span data-station-id="SNJ">Senja');
-      expect(platform2).toContain('via <span data-station-id="PTR">Petir');
+      expect(platform2).toContain(
+        'via <a href="/stations" data-station-id="SNJ">Senja',
+      );
+      expect(platform2).toContain(
+        'via <a href="/stations" data-station-id="PTR">Petir',
+      );
       expect(platform2).toContain('data-slot="icon"');
     },
   );
@@ -970,8 +1002,12 @@ describe('station guide arrival sources', () => {
     );
     expect(html).toContain('>Main Branch (Westbound to Joo Koon)<span');
     expect(html).toContain('>Westbound<span');
-    expect(html).toContain('towards <span data-station-id="JKN">Joo Koon');
-    expect(html).toContain('towards <span data-station-id="TUL">Tuas Link');
+    expect(html).toContain(
+      'aria-label="towards Joo Koon" data-station-id="JKN">Joo Koon',
+    );
+    expect(html).toContain(
+      'aria-label="towards Tuas Link" data-station-id="TUL">Tuas Link',
+    );
     expect(html).toContain('data-slot="icon"');
     expect(html).toContain('viewBox="0 0 16 16"');
     expect(html).toContain(
@@ -1027,9 +1063,7 @@ describe('station guide arrival sources', () => {
     );
     // Both platform groups keep their departures, without borrowing the
     // outbound visit's direction for the return visit.
-    expect(
-      html.match(/towards <span data-station-id="CCK">Choa Chu Kang/g),
-    ).toHaveLength(2);
+    expect(html.match(/aria-label="towards Choa Chu Kang"/g)).toHaveLength(2);
     expect(html).not.toContain('via ');
     expect(html.match(/<time/g)).toHaveLength(4);
   });
@@ -1048,7 +1082,7 @@ describe('station guide arrival sources', () => {
     expect(html).not.toContain('Scheduled times');
     expect(html).toContain('Approximate scheduled');
     expect(html).toMatch(
-      />Service<\/p><p[^>]*>towards <span data-station-id="[^"]+">Destination<\/span>/,
+      />Service<\/p><p[^>]*><span[^>]*><svg[^>]*data-slot="direction"[^>]*>.*aria-label="towards Destination" data-station-id="[^"]+">Destination<\/a>/,
     );
     expect(html).not.toContain('D1');
     expect(html).toContain('Alternative platforms for the same train');
@@ -1439,10 +1473,10 @@ describe('station guide refresh session', () => {
       </IntlProvider>,
     );
     expect(html).toMatch(
-      />Loop Service \(Clockwise\)<\/p><p[^>]*>towards .*via <span data-station-id="via-station">Destination<\/span>/,
+      />Loop Service \(Clockwise\)<\/p><p[^>]*>.*aria-label="towards Destination".*via <a href="\/stations" data-station-id="via-station">Destination<\/a>/,
     );
     expect(html).toMatch(
-      /towards <span data-station-id="[^"]+">Destination<\/span> via <span data-station-id="via-station">Destination<\/span>/,
+      /aria-label="towards Destination" data-station-id="[^"]+">Destination<\/a><\/span> via <a href="\/stations" data-station-id="via-station">Destination<\/a>/,
     );
     expect(html).not.toContain('D1');
     expect(html).toContain('12:10 am');
