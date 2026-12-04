@@ -1,12 +1,7 @@
 import { ArrowRightCircleIcon } from '@heroicons/react/20/solid';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import {
-  FormattedList,
-  FormattedMessage,
-  type IntlShape,
-  useIntl,
-} from 'react-intl';
+import { FormattedMessage, type IntlShape, useIntl } from 'react-intl';
 import { getLocalizedTranslation } from '~/helpers/getLocalizedTranslation';
 import { ArrivalMarkerBadge, arrivalMarkerKey } from './ArrivalMarkerBadge';
 import type { ArrivalTiming } from './stationGuide.types';
@@ -20,6 +15,60 @@ type ArrivalServiceHeadingProps = {
 
 function serviceLabel(timing: ArrivalTiming, intl: IntlShape) {
   return getLocalizedTranslation(timing.serviceName, intl.locale);
+}
+
+type SlashItem = { key: string; content: ReactNode };
+
+function slashJoin(
+  items: SlashItem[],
+  size: 'title' | 'subtitle',
+): ReactNode[] {
+  return items.flatMap(({ key, content }, index) =>
+    index === 0
+      ? [content]
+      : [
+          <ArrivalSeparator key={`slash-${key}`} kind="slash" size={size} />,
+          content,
+        ],
+  );
+}
+
+type ArrivalSeparatorProps = {
+  kind: 'dot' | 'slash';
+  size?: 'title' | 'subtitle';
+};
+
+function ArrivalSeparator({ kind, size = 'subtitle' }: ArrivalSeparatorProps) {
+  const dimensions =
+    kind === 'dot' ? 'h-3 w-2' : size === 'title' ? 'h-4 w-3' : 'h-3 w-3';
+  return (
+    <span
+      className={`mx-1 inline-flex align-middle text-gray-500 dark:text-gray-400 ${dimensions}`}
+    >
+      <svg
+        aria-hidden="true"
+        className={dimensions}
+        data-separator={kind}
+        viewBox={
+          kind === 'dot'
+            ? '0 0 8 12'
+            : size === 'title'
+              ? '0 0 12 16'
+              : '0 0 12 12'
+        }
+      >
+        {kind === 'dot' ? (
+          <circle cx="4" cy="6" r="3" fill="currentColor" />
+        ) : (
+          <path
+            d={size === 'title' ? 'M6.5 1H11L5.5 15H1Z' : 'M6.5 1H11L5.5 11H1Z'}
+            fill="currentColor"
+          />
+        )}
+      </svg>
+      <span className="sr-only">{kind === 'dot' ? ', ' : ' / '}</span>
+    </span>
+  );
 }
 
 export function ArrivalServiceHeading({
@@ -58,23 +107,21 @@ export function ArrivalServiceHeading({
   return (
     <div className="leading-snug">
       <p className="font-medium text-gray-800 text-sm dark:text-gray-200">
-        {combined ? (
-          <FormattedList
-            type="conjunction"
-            style="narrow"
-            value={entries.map((item, index) =>
-              directToDestination ? (
-                serviceLabel(item, intl)
-              ) : (
-                <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
-                  {serviceLabel(item, intl)}
-                </MarkedText>
-              ),
-            )}
-          />
-        ) : (
-          serviceLabel(timing, intl)
-        )}
+        {combined
+          ? slashJoin(
+              entries.map((item, index) => ({
+                key: arrivalMarkerKey(item),
+                content: directToDestination ? (
+                  serviceLabel(item, intl)
+                ) : (
+                  <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
+                    {serviceLabel(item, intl)}
+                  </MarkedText>
+                ),
+              })),
+              'title',
+            )
+          : serviceLabel(timing, intl)}
       </p>
       {hasDirection && (
         <p className="text-gray-600 text-xs dark:text-gray-400">
@@ -83,37 +130,43 @@ export function ArrivalServiceHeading({
               <ArrivalDestination timing={timing} />
               {hasVia && (
                 <>
-                  {' • '}
-                  <FormattedList
-                    type="conjunction"
-                    style="narrow"
-                    value={entries.flatMap((item, index) =>
-                      directionViaId(item) ? (
-                        <MarkedText
-                          key={arrivalMarkerKey(item)}
-                          number={index + 1}
-                        >
-                          <ArrivalVia timing={item} />
-                        </MarkedText>
-                      ) : (
-                        []
-                      ),
-                    )}
-                  />
+                  <ArrivalSeparator kind="dot" />
+                  {slashJoin(
+                    entries.flatMap((item, index) =>
+                      directionViaId(item)
+                        ? [
+                            {
+                              key: arrivalMarkerKey(item),
+                              content: (
+                                <MarkedText
+                                  key={arrivalMarkerKey(item)}
+                                  number={index + 1}
+                                >
+                                  <ArrivalVia timing={item} />
+                                </MarkedText>
+                              ),
+                            },
+                          ]
+                        : [],
+                    ),
+                    'subtitle',
+                  )}
                 </>
               )}
               {sharedNextStop && <ArrivalNextStation timing={timing} />}
             </>
           ) : combined ? (
-            <FormattedList
-              type="conjunction"
-              style="narrow"
-              value={entries.map((item, index) => (
-                <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
-                  <ArrivalDirection timing={item} />
-                </MarkedText>
-              ))}
-            />
+            slashJoin(
+              entries.map((item, index) => ({
+                key: arrivalMarkerKey(item),
+                content: (
+                  <MarkedText key={arrivalMarkerKey(item)} number={index + 1}>
+                    <ArrivalDirection timing={item} />
+                  </MarkedText>
+                ),
+              })),
+              'subtitle',
+            )
           ) : (
             <ArrivalDirection timing={timing} />
           )}
@@ -200,7 +253,7 @@ function ArrivalNextStation({ timing }: ArrivalDestinationProps) {
   if (!timing.nextStopStationName) return null;
   return (
     <>
-      {' • '}
+      <ArrivalSeparator kind="dot" />
       <FormattedMessage
         id="station.arrivals.next_station"
         defaultMessage="next station {station}"

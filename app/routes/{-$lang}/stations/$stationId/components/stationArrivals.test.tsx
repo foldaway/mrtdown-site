@@ -329,6 +329,11 @@ describe('station guide arrival sources', () => {
         <ArrivalServiceHeading timing={first} additionalTimings={[second]} />
       </IntlProvider>,
     );
+    const text = html.replace(/<[^>]*>/g, '');
+    expect(text).toContain('Service / Other service');
+    expect(text).toContain('via Waypoint A / via Waypoint B');
+    expect(html.match(/data-separator="slash"/g)).toHaveLength(2);
+    expect(html.match(/data-separator="dot"/g)).toHaveLength(1);
     expect(html.match(/aria-label="towards /g)).toHaveLength(1);
     expect(html).toContain(
       'via <a href="/stations" data-station-id="via-a">Waypoint A</a>',
@@ -1002,6 +1007,10 @@ describe('station guide arrival sources', () => {
     );
     expect(html).toContain('>Main Branch (Westbound to Joo Koon)<span');
     expect(html).toContain('>Westbound<span');
+    const text = html.replace(/<[^>]*>/g, '');
+    expect(text).toContain('Main Branch (Westbound to Joo Koon) / Westbound');
+    expect(text).toContain('Joo Koon / Tuas Link');
+    expect(html.match(/data-separator="slash"/g)).toHaveLength(2);
     expect(html).toContain(
       'aria-label="towards Joo Koon" data-station-id="JKN">Joo Koon',
     );
