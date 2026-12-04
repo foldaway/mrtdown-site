@@ -15,40 +15,57 @@ export type ArrivalSummaryMember = {
   showReports?: boolean;
 };
 
-/** Match ordered path visits to platforms only when scheduled sequences separate. */
+/** Compare visit order only within the same scheduled trip. */
 function scheduledVisitIndexes(
   visits: NonNullable<ArrivalTiming['loopVisits']>,
   timings: ScheduledResponse['timings'],
 ) {
   if (visits.length !== timings.length) return new Map<number, number>();
-  const ranges = timings.map(({ departures, platforms }, index) => {
-    const sequences = departures.map(({ stopSequence }) =>
-      /^\d+$/.test(stopSequence) ? Number(stopSequence) : Number.NaN,
-    );
-    return {
-      index,
-      min: Math.min(...sequences),
-      max: Math.max(...sequences),
-      valid:
-        platforms.length === 1 &&
-        sequences.length > 0 &&
-        sequences.every(Number.isSafeInteger),
-    };
-  });
   if (
-    ranges.some(({ valid }) => !valid) ||
+    timings.some(({ platforms }) => platforms.length !== 1) ||
     new Set(timings.map(({ platforms }) => platforms[0]?.id)).size !==
       timings.length
   )
     return new Map<number, number>();
-  ranges.sort((a, b) => a.min - b.min);
-  if (
-    ranges.some(
-      (range, index) => index > 0 && ranges[index - 1].max >= range.min,
+  const byTrip = new Map<string, Map<number, Set<bigint>>>();
+  for (const [index, { departures }] of timings.entries()) {
+    for (const departure of departures) {
+      if (!/^\d+$/.test(departure.stopSequence)) continue;
+      const key = JSON.stringify([
+        departure.manifestSha256,
+        departure.serviceDate,
+        departure.providerTripId,
+      ]);
+      const sequences = byTrip.get(key) ?? new Map<number, Set<bigint>>();
+      const atPlatform = sequences.get(index) ?? new Set<bigint>();
+      atPlatform.add(BigInt(departure.stopSequence));
+      sequences.set(index, atPlatform);
+      byTrip.set(key, sequences);
+    }
+  }
+  let order: number[] | undefined;
+  for (const sequences of byTrip.values()) {
+    if (sequences.size !== timings.length) continue;
+    if ([...sequences.values()].some((values) => values.size !== 1))
+      return new Map<number, number>();
+    const sorted = [...sequences]
+      .map(([index, values]) => ({ index, sequence: [...values][0] }))
+      .sort((a, b) =>
+        a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0,
+      );
+    if (
+      sorted.some(
+        (entry, index) =>
+          index > 0 && sorted[index - 1].sequence === entry.sequence,
+      )
     )
-  )
-    return new Map<number, number>();
-  return new Map(ranges.map(({ index }, visit) => [index, visit]));
+      return new Map<number, number>();
+    const nextOrder = sorted.map(({ index }) => index);
+    if (order?.some((index, visit) => index !== nextOrder[visit]))
+      return new Map<number, number>();
+    order = nextOrder;
+  }
+  return new Map(order?.map((index, visit) => [index, visit]) ?? []);
 }
 
 /** Share a display, never infer shared train identity from matching times. */

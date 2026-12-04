@@ -48,8 +48,9 @@ service's via point.
 
 For loops with repeated visits to a station, the guide compares the service
 paths to find the first distinguishing waypoint after each visit. It matches
-those visits to platform rows only when the scheduled stop sequences give an
-unambiguous order across distinct platforms. For example, the outbound
+those visits to platform rows only when a scheduled trip calls at each distinct
+platform and comparable trips agree on their visit order. Stop sequences from
+different trips are never compared. For example, the outbound
 Bukit Panjang LRT visit shows via Senja or Petir; the return visit has no via.
 At South View, both services run directly to Choa Chu Kang from the return
 platform, so that row says “towards Choa Chu Kang (next station)” without service

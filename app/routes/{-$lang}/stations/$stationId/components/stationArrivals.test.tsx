@@ -248,6 +248,55 @@ describe('station guide arrival sources', () => {
     },
   );
 
+  it('does not order loop visits using sequences from different trips', () => {
+    if (scheduled.source !== 'scheduled') throw new Error('fixture');
+    const branch = {
+      ...timing,
+      isLoop: true as const,
+      loopVisits: [
+        {
+          nextStopStationId: 'SNJ',
+          viaStationId: 'SNJ',
+          viaStationName: { ...display.destinationName, 'en-SG': 'Senja' },
+        },
+        { nextStopStationId: 'CCK' },
+      ],
+    };
+    const data = {
+      ...scheduled,
+      timings: scheduled.timings.map((platform, index) => ({
+        ...platform,
+        platforms: [{ id: `platform-${index}`, label: String(index + 1) }],
+        departures: platform.departures.map((departure) => ({
+          ...departure,
+          providerTripId: `trip-${index}`,
+          stopSequence: index === 0 ? '2' : '6',
+        })),
+      })),
+    };
+    const groups = groupArrivalSummaries(
+      [branch],
+      {
+        [arrivalBranchKey(
+          branch.lineId,
+          branch.serviceId,
+          branch.destinationStationId,
+        )]: { status: 'ready', data },
+      },
+      null,
+    );
+    expect(groups).toHaveLength(2);
+    expect(
+      groups.map(([member]) => [
+        member.arrivalTiming.viaStationId,
+        member.arrivalTiming.nextStopStationId,
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+  });
+
   it('shows the destination and waypoint together for a non-loop service', () => {
     const viaTiming = {
       ...timing,
