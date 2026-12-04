@@ -1,22 +1,22 @@
 import {
+  BoltIcon,
   CloudIcon,
   CubeIcon,
   MoonIcon,
-  PuzzlePieceIcon,
-  SparklesIcon,
+  StarIcon,
   SunIcon,
-} from '@heroicons/react/20/solid';
+} from '@heroicons/react/16/solid';
 import type { ArrivalTiming } from './stationGuide.types';
 
 type ArrivalMarkerBadgeProps = { number: number };
 
 const markerIcons = [
-  CubeIcon,
-  CloudIcon,
+  StarIcon,
   MoonIcon,
+  CloudIcon,
   SunIcon,
-  SparklesIcon,
-  PuzzlePieceIcon,
+  BoltIcon,
+  CubeIcon,
 ];
 
 export function ArrivalMarkerBadge({ number }: ArrivalMarkerBadgeProps) {
@@ -24,12 +24,12 @@ export function ArrivalMarkerBadge({ number }: ArrivalMarkerBadgeProps) {
   return Icon ? (
     <Icon
       aria-hidden="true"
-      className="size-3.5 shrink-0 text-gray-500 dark:text-gray-400"
+      className="size-3 shrink-0 text-gray-500 dark:text-gray-400"
     />
   ) : (
     <span
       aria-hidden="true"
-      className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border border-gray-500 font-semibold text-[9px] text-gray-700 leading-none dark:border-gray-400 dark:text-gray-200"
+      className="inline-flex size-3 shrink-0 items-center justify-center rounded-full border border-gray-500 font-semibold text-[8px] text-gray-700 leading-none dark:border-gray-400 dark:text-gray-200"
     >
       {number}
     </span>

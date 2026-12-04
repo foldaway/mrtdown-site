@@ -817,7 +817,7 @@ describe('station guide arrival sources', () => {
     expect(html).toContain('towards <span data-station-id="JKN">Joo Koon');
     expect(html).toContain('towards <span data-station-id="TUL">Tuas Link');
     expect(html).toContain('data-slot="icon"');
-    expect(html).toContain('viewBox="0 0 20 20"');
+    expect(html).toContain('viewBox="0 0 16 16"');
     expect(html).toContain(
       'class="sr-only">Main Branch (Westbound to Joo Koon), Joo Koon</span>',
     );
