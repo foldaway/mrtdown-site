@@ -575,12 +575,21 @@ export async function getStationProfileReadModel(
   );
   const arrivalServices = arrivalDirections.map(
     ({ branch, destination, isLoop, viaStationId, loopVisits, nextStops }) => {
+      const serviceGroup = dataset.included.lines[
+        branch.lineId
+      ]?.serviceGroups?.find(({ id }) => id === branch.groupId);
       const viaStationName = viaStationId
         ? arrivalStationNames.get(viaStationId)
         : undefined;
       return {
         serviceId: branch.id,
         lineId: branch.lineId,
+        ...(serviceGroup
+          ? {
+              serviceGroupId: serviceGroup.id,
+              serviceGroupName: serviceGroup.name,
+            }
+          : {}),
         serviceName: branch.name,
         destinationStationId: destination?.stationId ?? null,
         destinationCode: destination?.displayCode ?? branch.id,

@@ -409,7 +409,7 @@
   "station.arrivals.stale": "Refresh failed. Showing the last known response; times may be out of date.",
   "station.arrivals.timetable_sources": "Timetable sources",
   "station.arrivals.timetable_unavailable": "Timetable unavailable",
-  "station.arrivals.towards": "towards {station}",
+  "station.arrivals.towards": "Towards {station}",
   "station.arrivals.via": "via {station}",
   "station.description.interchange": "Check live status and recent issues for {stationHeading}, an interchange in {area} near {landmarks}.",
   "station.description.interchange_without_landmarks": "Check live status and recent issues for {stationHeading}, an interchange in {area}.",
