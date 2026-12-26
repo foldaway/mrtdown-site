@@ -69,7 +69,16 @@ export function ScheduledArrivalStatus({
         heading={heading}
         indicator={loading ? <ArrivalLoadingIndicator hasPreviousData /> : null}
         lineColor={lineColor}
-        platformLabels={[]}
+        platformLabels={[
+          ...new Set(
+            (timings.length > 0
+              ? timings.flatMap(({ platforms }) =>
+                  platforms.map(({ label }) => label),
+                )
+              : services.flatMap(({ platformLabels }) => platformLabels)
+            ).filter((label) => label.trim().length > 0),
+          ),
+        ]}
         stackOnMobile={stackOnMobile}
       >
         <ArrivalTimingDisplay
