@@ -1,6 +1,7 @@
 import {
   EstimatedFrequencyProfileSchema,
   LinePlatformDoorCountSchema,
+  LineServiceGroupSchema,
   LineTypeSchema,
   OperatingHoursSchema,
   StationFirstLastTrainSchema,
@@ -14,6 +15,7 @@ import {
   lineOperatorsTable as lineOperators,
   linesTable as lines,
   serviceRevisionsTable as revisions,
+  lineServiceGroupsTable as serviceGroups,
   servicesTable as services,
   stationsTable as stations,
 } from '~/db/schema';
@@ -29,6 +31,7 @@ export const RangeReferenceRowsSchema = z.object({
     z.object({
       id,
       name,
+      service_groups: z.array(LineServiceGroupSchema).optional(),
       type: LineTypeSchema,
       color: z.string(),
       started_at: date.nullable(),
@@ -46,7 +49,9 @@ export const RangeReferenceRowsSchema = z.object({
       ended_at: date.nullable(),
     }),
   ),
-  services: z.array(z.object({ id, line_id: id, name })),
+  services: z.array(
+    z.object({ id, line_id: id, name, group_id: id.nullable().optional() }),
+  ),
   revisions: z.array(
     z.object({
       id,
@@ -88,6 +93,7 @@ export async function readRangeReferenceRows(
 ): Promise<RangeReferenceRows> {
   const [
     lineRows,
+    serviceGroupRows,
     operatorRows,
     serviceRows,
     revisionRows,
@@ -109,6 +115,16 @@ export async function readRangeReferenceRows(
         })
         .from(lines),
     ),
+    timeDbQuery('dataset_q_line_service_groups', () =>
+      db
+        .select({
+          line_id: serviceGroups.line_id,
+          id: serviceGroups.id,
+          name: serviceGroups.name,
+        })
+        .from(serviceGroups)
+        .orderBy(serviceGroups.line_id, serviceGroups.sort_order),
+    ),
     timeDbQuery('dataset_q_line_operators', () =>
       db
         .select({
@@ -125,6 +141,7 @@ export async function readRangeReferenceRows(
           id: services.id,
           line_id: services.line_id,
           name: services.name,
+          group_id: services.group_id,
         })
         .from(services),
     ),
@@ -174,7 +191,15 @@ export async function readRangeReferenceRows(
     ),
   ]);
   return {
-    lines: lineRows,
+    lines: lineRows.map((line) => ({
+      ...line,
+      service_groups: serviceGroupRows
+        .filter((group) => group.line_id === line.id)
+        .map(({ id: groupId, name: groupName }) => ({
+          id: groupId,
+          name: groupName,
+        })),
+    })),
     lineOperators: operatorRows,
     services: serviceRows,
     revisions: revisionRows.map((row) => ({

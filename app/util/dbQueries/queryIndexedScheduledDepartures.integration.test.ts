@@ -1,13 +1,8 @@
-import { Temporal } from '@js-temporal/polyfill';
-import * as appDatabase from '~/db';
-import { Route as arrivalRoute } from '~/routes/api.stations.$stationId.arrivals.v2';
-import { readPublishedStationArrivals } from '~/util/publishedStationArrivals.server';
-import { serializeStationArrivalsV2 } from '~/util/stationArrivalsV2';
-import { createArrivalDepartureStore } from '~/util/arrivalDepartureStore.server';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Temporal } from '@js-temporal/polyfill';
 import { StationLayoutPlatformSchema } from '@mrtdown/core';
 import {
   hashBytes,
@@ -30,6 +25,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import * as appDatabase from '~/db';
 import {
   CANONICAL_TOPOLOGY_ATTESTATION_KEY,
   CANONICAL_TOPOLOGY_LAST_PULL_KEY,
@@ -38,19 +34,10 @@ import {
 } from '~/db/canonicalTopologyPromotion';
 import {
   completePageProfileGeneration,
+  markPageProfilesUpdating,
   readCompletedPageProfileGeneration,
 } from '~/db/pageProfileGeneration';
 import { relations } from '~/db/relations';
-import { markPageProfilesUpdating } from '~/db/pageProfileGeneration';
-import {
-  arrivalInputSnapshotStore,
-  publishArrivalInputSnapshot,
-} from '~/util/arrivalInputSnapshot.server';
-import { getPageProfileRedis } from '~/util/pageProfileRedis.server';
-import {
-  createPublishedSnapshotStore,
-  getSnapshotKeyPrefix,
-} from '~/util/publishedSnapshotStore.server';
 import {
   scheduledDepartureDaysTable as days,
   scheduledDepartureOccurrencesTable as occurrences,
@@ -59,6 +46,7 @@ import {
 import { scheduledTimetablesTable as timetables } from '~/db/scheduledTimetables.schema';
 import {
   crowdArrivalReportsTable,
+  lineServiceGroupsTable,
   lineServicesTable,
   linesNextTable,
   linesTable,
@@ -69,11 +57,35 @@ import {
   stationPlatformsTable,
   stationsTable,
 } from '~/db/schema';
+import { Route as arrivalRoute } from '~/routes/api.stations.$stationId.arrivals.v2';
+import {
+  arrivalDepartureStore,
+  createArrivalDepartureStore,
+  MAX_DEPARTURE_PARTITIONS,
+} from '~/util/arrivalDepartureStore.server';
+import {
+  arrivalInputSnapshotStore,
+  publishArrivalInputSnapshot,
+} from '~/util/arrivalInputSnapshot.server';
+import * as reportCache from '~/util/crowdArrivalReportCache.server';
+import {
+  getRecentCrowdArrival,
+  submitCrowdArrival,
+} from '~/util/crowdArrivalReports';
+import { getPageProfileRedis } from '~/util/pageProfileRedis.server';
+import {
+  createPublishedSnapshotStore,
+  getSnapshotKeyPrefix,
+} from '~/util/publishedSnapshotStore.server';
+import { readPublishedStationArrivals } from '~/util/publishedStationArrivals.server';
+import { decodeSnapshotPayload } from '~/util/snapshotPayload.server';
+import { serializeStationArrivalsV2 } from '~/util/stationArrivalsV2';
 import {
   getCanonicalManifestFingerprint,
   isCanonicalManifestCurrent,
   recordCanonicalManifestFingerprint,
 } from '~/workflows/pull/helpers/manifestFingerprint';
+import { publishArrivalDepartures } from '~/workflows/pull/helpers/publishArrivalDepartures';
 import { scheduledTimetableArchiveFixture } from '~/workflows/pull/helpers/scheduledTimetableArchive.fixture';
 import { scheduledTimetableCanonicalFixture } from '~/workflows/pull/helpers/scheduledTimetableCanonical.fixture';
 import {
@@ -89,41 +101,29 @@ import {
   syncStationPlatformServices,
   syncStations,
 } from '~/workflows/pull/helpers/stagingSync';
-import * as reportCache from '~/util/crowdArrivalReportCache.server';
-import {
-  getRecentCrowdArrival,
-  submitCrowdArrival,
-} from '~/util/crowdArrivalReports';
-import * as database from './database';
-import { buildDataset } from './dataset';
-import { publishArrivalDepartures } from '~/workflows/pull/helpers/publishArrivalDepartures';
 import { acquireOrRenewPullWorkflowLease } from '~/workflows/pull/helpers/workflowLease';
-import {
-  arrivalDepartureStore,
-  MAX_DEPARTURE_PARTITIONS,
-} from '~/util/arrivalDepartureStore.server';
-import { withSelectedScheduledTimetable } from './withSelectedScheduledTimetable';
 import {
   parseArrivalInputs,
   readArrivalInputHistory,
   selectArrivalInputCoverage,
 } from './arrivalInputs';
-import { createTimetableSelectionPolicy } from './scheduledTimetableSelection';
+import * as database from './database';
+import { buildDataset } from './dataset';
+import {
+  DEPARTURE_PARTITION_LIMITS,
+  expandDeparturePartition,
+  parseDeparturePartition,
+} from './departurePartition';
 import { buildLineSummary, buildUptimeGraph } from './lineAnalytics';
 import { buildLineOperationalFactRows } from './operationalFacts';
 import { projectScheduledTimetable } from './projectScheduledTimetable';
-import {
-  expandDeparturePartition,
-  parseDeparturePartition,
-  DEPARTURE_PARTITION_LIMITS,
-} from './departurePartition';
-import { decodeSnapshotPayload } from '~/util/snapshotPayload.server';
 import { queryIndexedScheduledDepartures } from './queryIndexedScheduledDepartures';
 import * as liveTopology from './readLiveScheduleTopology';
 import { readLiveScheduleTopology } from './readLiveScheduleTopology';
 import { readStationArrivalSource } from './readStationArrivalSource';
 import { retainScheduledTimetable } from './retainScheduledTimetable';
 import { retentionReview } from './scheduledTimetableRetention.fixture';
+import { createTimetableSelectionPolicy } from './scheduledTimetableSelection';
 import {
   MAX_SCHEDULE_TOPOLOGY_MEMO_BYTES,
   readScheduleTopologyForSnapshot,
@@ -131,12 +131,17 @@ import {
 import { isLineFuture, isLineOperatingNow } from './serviceOperations';
 import { getStationProfileReadModel } from './stations';
 import { getTownProfileReadModel } from './towns';
+import { withSelectedScheduledTimetable } from './withSelectedScheduledTimetable';
 
 const url = process.env.TEST_TIMETABLE_DATABASE_URL;
 const schema = `gtfs_window_test_${randomUUID().replaceAll('-', '')}`;
 const canonical = scheduledTimetableCanonicalFixture(3);
 canonical.canonical.lines[0].operatingHours =
   canonical.canonical.services[0].revisions[0].operatingHours;
+canonical.canonical.lines[0].serviceGroups = [
+  { id: 'main', name: canonical.canonical.services[0].name },
+];
+canonical.canonical.services[0].groupId = 'main';
 canonical.canonical.services[0].revisions[0].estimatedFrequency = {
   source: {
     url: 'https://example.com/frequency',
@@ -355,6 +360,7 @@ describe.skipIf(!url)('indexed departure window', () => {
       '20261108020149_combined_timetable_retention',
       '20261108050132_combined_departure_index',
       '20261123005213_arrival_report_destination',
+      '20261226045110_minor_nebula',
     ]) {
       await pool.query(
         (
@@ -438,6 +444,41 @@ describe.skipIf(!url)('indexed departure window', () => {
     if (directory) {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  it('persists normalized service groups and backfills matching service rows', async () => {
+    expect(
+      await db()
+        .select({
+          line_id: lineServiceGroupsTable.line_id,
+          id: lineServiceGroupsTable.id,
+        })
+        .from(lineServiceGroupsTable),
+    ).toEqual([{ line_id: 'line', id: 'main' }]);
+    expect(
+      await db()
+        .select({ group_id: servicesTable.group_id })
+        .from(servicesTable)
+        .where(eq(servicesTable.id, 'service')),
+    ).toEqual([{ group_id: 'main' }]);
+
+    await db()
+      .update(servicesTable)
+      .set({ group_id: null })
+      .where(eq(servicesTable.id, 'service'));
+    await insertServicesStaging(
+      db(),
+      hashed([canonical.canonical.services[0]]),
+    );
+    await syncServices(db());
+
+    expect(
+      await db()
+        .select({ group_id: servicesTable.group_id })
+        .from(servicesTable)
+        .where(eq(servicesTable.id, 'service')),
+    ).toEqual([{ group_id: 'main' }]);
+    await finalize();
   });
 
   it.skipIf(!process.env.TEST_SNAPSHOT_REDIS_URL)(

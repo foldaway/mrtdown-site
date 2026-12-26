@@ -1,3 +1,4 @@
+import { Menu as DropdownMenu } from '@base-ui/react/menu';
 import {
   ArrowDownIcon,
   ChevronDownIcon,
@@ -5,15 +6,14 @@ import {
 } from '@heroicons/react/24/outline';
 import { Link } from '@tanstack/react-router';
 import classNames from 'classnames';
-import { Menu as DropdownMenu } from '@base-ui/react/menu';
 import { Fragment, useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useIncludedEntities } from '~/contexts/IncludedEntities';
 import { getLocalizedTranslation } from '~/helpers/getLocalizedTranslation';
 import { getVisibleStationMembershipsAt } from '~/helpers/isStationMembershipVisibleAt';
+import type { Line } from '~/types';
 import type { LineBranch } from '~/util/dbQueries/lines';
 import { deriveLineBranchMembershipReferenceDate } from '~/util/lineBranches';
-import type { Line } from '~/types';
 import { BranchItem } from './components/BranchItem';
 import { getSchematicStationPath } from './helpers/getSchematicStationPath';
 import { orderStationMemberships } from './helpers/orderStationMemberships';
@@ -42,6 +42,17 @@ export const LineSchematicCard: React.FC<Props> = (props) => {
   const selectedBranch = useMemo(() => {
     return branches.find((branch) => branch.id === selectedBranchId) ?? null;
   }, [branches, selectedBranchId]);
+  const groupedBranches = useMemo(() => {
+    const groups = (line.serviceGroups ?? []).flatMap((group) => {
+      const members = branches.filter((branch) => branch.groupId === group.id);
+      return members.length === 0 ? [] : [{ group, branches: members }];
+    });
+    const groupedIds = new Set(
+      groups.flatMap(({ branches: members }) => members.map(({ id }) => id)),
+    );
+    const ungrouped = branches.filter((branch) => !groupedIds.has(branch.id));
+    return { groups, ungrouped };
+  }, [branches, line.serviceGroups]);
   const selectedBranchReferenceAt = useMemo(() => {
     if (selectedBranch == null) {
       return referenceAt;
@@ -285,7 +296,26 @@ export const LineSchematicCard: React.FC<Props> = (props) => {
           <DropdownMenu.Portal>
             <DropdownMenu.Positioner sideOffset={5}>
               <DropdownMenu.Popup className="z-50 w-[var(--anchor-width)] overflow-hidden rounded-lg border border-gray-300 bg-white p-1 shadow-lg dark:border-gray-600 dark:bg-gray-800">
-                {branches.map((branch) => (
+                {groupedBranches.groups.map(({ group, branches: members }) => (
+                  <Fragment key={group.id}>
+                    <div className="px-3 pt-2 pb-1 font-semibold text-gray-500 text-xs dark:text-gray-400">
+                      {getLocalizedTranslation(group.name, intl.locale)}
+                    </div>
+                    {members.map((branch) => (
+                      <DropdownMenu.Item
+                        key={branch.id}
+                        className="relative flex cursor-pointer select-none items-center rounded-md px-3 py-2 text-gray-900 text-sm outline-none transition-colors hover:bg-gray-100 focus:bg-gray-100 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-900 dark:text-gray-100 dark:data-[state=checked]:bg-blue-900 dark:data-[state=checked]:text-blue-100 dark:focus:bg-gray-700 dark:hover:bg-gray-700"
+                        onClick={() => setSelectedBranchId(branch.id)}
+                      >
+                        <BranchItem branch={branch} />
+                        {selectedBranchId === branch.id && (
+                          <div className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
+                        )}
+                      </DropdownMenu.Item>
+                    ))}
+                  </Fragment>
+                ))}
+                {groupedBranches.ungrouped.map((branch) => (
                   <DropdownMenu.Item
                     key={branch.id}
                     className="relative flex cursor-pointer select-none items-center rounded-md px-3 py-2 text-gray-900 text-sm outline-none transition-colors hover:bg-gray-100 focus:bg-gray-100 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-900 dark:text-gray-100 dark:data-[state=checked]:bg-blue-900 dark:data-[state=checked]:text-blue-100 dark:focus:bg-gray-700 dark:hover:bg-gray-700"

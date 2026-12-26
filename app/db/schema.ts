@@ -115,6 +115,7 @@ const stationStagingExtraColumns = {
 /** Shared by `services` and `services_next`. */
 const serviceEntitySharedColumns = {
   name: jsonb('name').$type<Translations>().notNull(),
+  group_id: text('group_id'),
   hash: text('hash').notNull(),
 };
 
@@ -133,6 +134,10 @@ const issuesStagingExtraColumns = {
 /** Only on `lines_next` — live `lines` stores operators in `line_operators`. */
 const linesStagingExtraColumns = {
   operators: jsonb('operators').$type<Line['operators']>().notNull(),
+  service_groups: jsonb('service_groups')
+    .$type<NonNullable<Line['serviceGroups']>>()
+    .notNull()
+    .default([]),
 };
 
 export const metadataTable = pgTable('metadata', {
@@ -574,6 +579,29 @@ export const linesTable = pgTable('lines', {
   ...timestampColumns,
 });
 
+export const lineServiceGroupsTable = pgTable(
+  'line_service_groups',
+  {
+    line_id: text('line_id')
+      .references(() => linesTable.id, { onDelete: 'cascade' })
+      .notNull(),
+    id: text('id').notNull(),
+    name: jsonb('name')
+      .$type<NonNullable<Line['serviceGroups']>[number]['name']>()
+      .notNull(),
+    sort_order: integer('sort_order').notNull(),
+    hash: text('hash').notNull(),
+    ...timestampColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.line_id, table.id] }),
+    index('line_service_groups_line_sort_idx').on(
+      table.line_id,
+      table.sort_order,
+    ),
+  ],
+);
+
 // Normalized Entity Field: Line.operators
 export const lineOperatorsTable = pgTable(
   'line_operators',
@@ -609,7 +637,16 @@ export const servicesTable = pgTable(
     ...timestampColumns,
   },
   (table) => {
-    return [index('services_line_id_idx').on(table.line_id)];
+    return [
+      index('services_line_id_idx').on(table.line_id),
+      foreignKey({
+        columns: [table.line_id, table.group_id],
+        foreignColumns: [
+          lineServiceGroupsTable.line_id,
+          lineServiceGroupsTable.id,
+        ],
+      }),
+    ];
   },
 );
 
