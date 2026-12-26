@@ -55,6 +55,7 @@ import {
   landmarksTable,
   lineDayFactsTable,
   lineOperatorsTable,
+  lineServiceGroupsTable,
   lineServicesTable,
   linesNextTable,
   linesTable,
@@ -75,12 +76,12 @@ import {
   townsNextTable,
   townsTable,
 } from '../../../db/schema.js';
+import { invalidateCrowdReportSources } from '../../../util/crowdReportSourceCache.server';
 import {
   type DbDiagnosticContext,
   withDbDiagnostics as withSharedDbDiagnostics,
 } from '../../../util/dbDiagnostics.js';
 import { readLiveScheduleTopology } from '../../../util/dbQueries/readLiveScheduleTopology.js';
-import { invalidateCrowdReportSources } from '../../../util/crowdReportSourceCache.server';
 import { MANIFEST_FINGERPRINT_METADATA_KEY } from './manifestFingerprint.js';
 
 /** Max rows per `insert().values()` batch to stay within driver/param limits. */
@@ -195,6 +196,7 @@ export async function insertLinesStaging(
     id: line.id,
     hash: line.hash,
     name: line.name,
+    service_groups: line.serviceGroups ?? [],
     type: line.type,
     color: line.color,
     started_at: line.startedAt,
@@ -243,6 +245,7 @@ export async function insertServicesStaging(
     id: s.id,
     hash: s.hash,
     name: s.name,
+    group_id: s.groupId ?? null,
     line_id: s.lineId,
     revisions: s.revisions,
   }));
@@ -661,7 +664,65 @@ export async function syncLines(db: Db): Promise<void> {
         }
       }
     }
+    const stagedLines = await tx.select().from(linesNextTable);
+    const stagedGroups = stagedLines.flatMap((row) =>
+      row.service_groups.map((group, sort_order) => ({
+        line_id: row.id,
+        id: group.id,
+        name: group.name,
+        sort_order,
+        hash: row.hash,
+      })),
+    );
+    for (const batch of chunk(stagedGroups, BATCH)) {
+      await tx
+        .insert(lineServiceGroupsTable)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: [lineServiceGroupsTable.line_id, lineServiceGroupsTable.id],
+          set: {
+            name: sql`excluded.name`,
+            sort_order: sql`excluded.sort_order`,
+            hash: sql`excluded.hash`,
+            updated_at: new Date(),
+          },
+        });
+    }
     await invalidateCrowdReportSources(tx);
+  });
+}
+
+/** Remove groups absent from canonical staging after services have been reconciled. */
+export async function deleteLineServiceGroupOrphans(db: Db): Promise<void> {
+  await db.transaction(async (tx) => {
+    const stagedLines = await tx
+      .select({ id: linesNextTable.id, groups: linesNextTable.service_groups })
+      .from(linesNextTable);
+    const stagedGroupKeys = new Set(
+      stagedLines.flatMap(({ id, groups }) =>
+        groups.map((group) => `${id}\u0000${group.id}`),
+      ),
+    );
+    const liveGroups = await tx
+      .select({
+        line_id: lineServiceGroupsTable.line_id,
+        id: lineServiceGroupsTable.id,
+      })
+      .from(lineServiceGroupsTable);
+    const orphanKeys = liveGroups
+      .filter(
+        ({ line_id, id }) => !stagedGroupKeys.has(`${line_id}\u0000${id}`),
+      )
+      .map(({ line_id, id }) => [line_id, id] as const);
+    for (const batch of chunk(orphanKeys, DELETE_BATCH)) {
+      for (const [lineId, groupId] of batch) {
+        await tx
+          .delete(lineServiceGroupsTable)
+          .where(
+            sql`${lineServiceGroupsTable.line_id} = ${lineId} AND ${lineServiceGroupsTable.id} = ${groupId}`,
+          );
+      }
+    }
   });
 }
 
@@ -1119,6 +1180,7 @@ export async function syncServices(db: Db): Promise<void> {
             id: row.id,
             hash: row.hash,
             name: row.name,
+            group_id: row.group_id,
             line_id: row.line_id,
           })
           .onConflictDoUpdate({
@@ -1126,6 +1188,7 @@ export async function syncServices(db: Db): Promise<void> {
             set: {
               hash: row.hash,
               name: row.name,
+              group_id: row.group_id,
               line_id: row.line_id,
             },
           });

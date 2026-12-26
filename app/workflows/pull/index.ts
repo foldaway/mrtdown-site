@@ -1,4 +1,3 @@
-import { tryRepairCrowdReportSources } from '~/util/crowdReportSourceCache.server';
 import { MRTDownRepository } from '@mrtdown/fs';
 import {
   type WorkflowContext,
@@ -8,6 +7,7 @@ import { createWorkflow } from '@upstash/workflow/tanstack';
 import { ZipStore } from '~/helpers/ZipStore.js';
 import { publishArrivalInputSnapshot } from '~/util/arrivalInputSnapshot.server.js';
 import { purgePublicDataCache } from '~/util/cloudflareCache.js';
+import { tryRepairCrowdReportSources } from '~/util/crowdReportSourceCache.server';
 import { rebuildOperationalFactsRange } from '~/util/dbQueries/operationalFacts.js';
 import {
   publishSitemapSnapshot,
@@ -17,13 +17,13 @@ import {
   publishStatisticsSnapshot,
   rebuildStatisticsSnapshot,
 } from '~/util/dbQueries/statistics.js';
+import { publishIssueProfileSnapshot } from '~/util/issueProfileSnapshot.server';
 import { publishNavigationCache } from '~/util/navigationCache.server.js';
 import { publishRangeReferenceCache } from '~/util/rangeReferenceCache.server.js';
 import { publishRangeSnapshot } from '~/util/rangeSnapshot.server.js';
-import { publishReportReferenceSnapshot } from '~/util/reportReferenceSnapshot.server';
 import { rangeSnapshotStore } from '~/util/rangeSnapshotStore.server.js';
+import { publishReportReferenceSnapshot } from '~/util/reportReferenceSnapshot.server';
 import { publishServicePathCache } from '~/util/servicePathCache.server.js';
-import { publishIssueProfileSnapshot } from '~/util/issueProfileSnapshot.server';
 import { publishStationProfileSnapshot } from '~/util/stationProfileSnapshot.server';
 import { getDb } from '../../db/index.js';
 import { completePageProfileGeneration } from '../../db/pageProfileGeneration.js';
@@ -43,6 +43,7 @@ import { canSkipPublishedCanonicalPull } from './helpers/publishedInputs.js';
 import { type PullParams, PullParamsSchema } from './helpers/pullParams.js';
 import {
   deleteLineOrphans,
+  deleteLineServiceGroupOrphans,
   deleteOperatorsTownsLandmarksOrphans,
   deleteOrphanIssuesBatch,
   deleteServiceOrphans,
@@ -489,6 +490,12 @@ async function executePull(
     const db = getDb();
     console.log('Deleting service orphans...');
     await deleteServiceOrphans(db);
+  });
+
+  await runPullStep(context, 'delete-line-service-group-orphans', async () => {
+    const db = getDb();
+    console.log('Deleting line service group orphans...');
+    await deleteLineServiceGroupOrphans(db);
   });
 
   await runPullStep(context, 'delete-station-orphans', async () => {

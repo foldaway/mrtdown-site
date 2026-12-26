@@ -14,6 +14,7 @@ import {
   issuesTable,
   landmarksTable,
   lineOperatorsTable,
+  lineServiceGroupsTable,
   linesTable,
   metadataTable,
   operatorsTable,
@@ -73,6 +74,7 @@ export type BaseIncludedEntities = Omit<IncludedEntities, 'issues'>;
 type DatasetLineBranch = {
   id: CoreService['id'];
   lineId: CoreService['lineId'];
+  groupId: CoreService['groupId'];
   name: CoreService['name'];
   startedAt: CoreService['revisions'][number]['startAt'] | null;
   endedAt: CoreService['revisions'][number]['endAt'];
@@ -680,6 +682,41 @@ export async function readDatasetInputs(
   const allRevisionIds = [
     ...new Set(serviceRevisionRows.map((revision) => revision.id)),
   ];
+  const lineServiceGroupRows = rangeReferences
+    ? rangeReferences.lines.flatMap((line) =>
+        (line.service_groups ?? []).map((group, sort_order) => ({
+          line_id: line.id,
+          id: group.id,
+          name: group.name,
+          sort_order,
+        })),
+      )
+    : await timeDbQuery('dataset_q_line_service_groups', () =>
+        database
+          .select({
+            line_id: lineServiceGroupsTable.line_id,
+            id: lineServiceGroupsTable.id,
+            name: lineServiceGroupsTable.name,
+            sort_order: lineServiceGroupsTable.sort_order,
+          })
+          .from(lineServiceGroupsTable),
+      );
+  const groupsByLineId = new Map<string, typeof lineServiceGroupRows>();
+  for (const group of lineServiceGroupRows) {
+    const groups = groupsByLineId.get(group.line_id) ?? [];
+    groups.push(group);
+    groupsByLineId.set(group.line_id, groups);
+  }
+  const linesWithGroups: Array<
+    (typeof linesRows)[number] & {
+      service_groups?: NonNullable<Line['serviceGroups']>;
+    }
+  > = linesRows.map((line) => ({
+    ...line,
+    service_groups: (groupsByLineId.get(line.id) ?? [])
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ id, name }) => ({ id, name })),
+  }));
   const revisionIds = new Set(allRevisionIds);
   const servicePathRows = cachedServicePaths
     ? cachedServicePaths.filter((row) =>
@@ -690,7 +727,7 @@ export async function readDatasetInputs(
       );
   return {
     metadataRows,
-    linesRows,
+    linesRows: linesWithGroups,
     lineOperatorsRows,
     operatorsRows,
     townsRows,
@@ -871,6 +908,7 @@ export function assembleDataset(
       const line: Line = {
         id: row.id,
         name,
+        serviceGroups: row.service_groups ?? [],
         type: row.type,
         color: row.color,
         startedAt: row.started_at,
@@ -1041,6 +1079,7 @@ export function assembleDataset(
     const branch: BranchWithEntries = {
       id: service.id,
       lineId: service.line_id,
+      groupId: service.group_id ?? undefined,
       name,
       estimatedFrequency: latestRevision.estimated_frequency ?? undefined,
       startedAt:
