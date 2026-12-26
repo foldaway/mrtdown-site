@@ -71,9 +71,13 @@ export function ScheduledArrivalStatus({
         lineColor={lineColor}
         platformLabels={[
           ...new Set(
-            timings.flatMap(({ platforms }) =>
-              platforms.map(({ label }) => label),
-            ),
+            (
+              timings.length > 0
+                ? timings.flatMap(({ platforms }) =>
+                    platforms.map(({ label }) => label),
+                  )
+                : services.flatMap(({ platformLabels }) => platformLabels)
+            ).filter((label) => label.trim().length > 0),
           ),
         ]}
         stackOnMobile={stackOnMobile}
