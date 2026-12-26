@@ -390,6 +390,51 @@ describe('station guide arrival sources', () => {
     expect(html).not.toContain('Shared group');
   });
 
+  it('localizes shared service-group headings and preserves mixed-group names', () => {
+    const first = {
+      ...timing,
+      serviceName: { ...timing.serviceName, 'en-SG': 'Branch A' },
+      serviceGroupId: 'group-a',
+      serviceGroupName: {
+        ...timing.serviceName,
+        'en-SG': 'Shared group',
+        'zh-Hans': '共用服务组',
+      },
+    };
+    const second = {
+      ...timing,
+      serviceId: 'branch-b',
+      serviceName: { ...timing.serviceName, 'en-SG': 'Branch B' },
+      serviceGroupId: 'group-a',
+      serviceGroupName: first.serviceGroupName,
+    };
+    const renderHeading = (locale: string, entries: (typeof second)[]) =>
+      renderToStaticMarkup(
+        <IntlProvider
+          locale={locale}
+          defaultLocale="en-SG"
+          messages={{
+            'station.arrivals.towards':
+              locale === 'zh-Hans' ? '开往{station}' : 'Towards {station}',
+          }}
+        >
+          <ArrivalServiceHeading
+            timing={entries[0]}
+            additionalTimings={entries.slice(1)}
+          />
+        </IntlProvider>,
+      );
+
+    expect(renderHeading('en-SG', [first, second])).toContain('Shared group');
+    expect(renderHeading('zh-Hans', [first, second])).toContain('共用服务组');
+    expect(
+      renderHeading('en-SG', [
+        first,
+        { ...second, serviceGroupId: 'group-b' },
+      ]).replace(/<[^>]*>/g, ''),
+    ).toContain('Branch A / Branch B');
+  });
+
   it('lets the Tamil direction translation place the station before “towards”', () => {
     const html = renderToStaticMarkup(
       <IntlProvider
