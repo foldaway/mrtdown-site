@@ -18,6 +18,8 @@ const domains = [
   ['service', 'services'],
 ] as const;
 
+class CanonicalManifestMismatchError extends Error {}
+
 /** Caller must dispose this trusted archive snapshot after retention/projection. */
 export async function createValidatedScheduledTimetableCanonicalSnapshot(
   manifest: Manifest,
@@ -33,8 +35,8 @@ export async function createValidatedScheduledTimetableCanonicalSnapshot(
         JSON.stringify(files) !==
         JSON.stringify(expected.map((id) => `${id}.json`).sort())
       ) {
-        throw new Error(
-          `Canonical ${collection} files differ from root manifest`,
+        throw new CanonicalManifestMismatchError(
+          `${collection} files in archive.zip differ from manifest.json`,
         );
       }
       await mkdir(join(dataDir, collection));
@@ -50,8 +52,8 @@ export async function createValidatedScheduledTimetableCanonicalSnapshot(
           hashBytes(Buffer.from(JSON.stringify(record.value))) !==
             manifest[key][record.id]
         ) {
-          throw new Error(
-            `Canonical ${record.path} differs from root manifest`,
+          throw new CanonicalManifestMismatchError(
+            `${record.path} in archive.zip does not match its manifest.json hash`,
           );
         }
       }
@@ -74,8 +76,14 @@ export async function createValidatedScheduledTimetableCanonicalSnapshot(
     };
   } catch (error) {
     await rm(dataDir, { recursive: true, force: true });
+    if (error instanceof CanonicalManifestMismatchError) {
+      throw new Error(
+        `Canonical data import blocked: ${error.message}. The site may be using an older @mrtdown/core schema that drops newer fields, or archive.zip and manifest.json may come from different publications. Check the site package version and publication, then retry the pull.`,
+        { cause: error },
+      );
+    }
     throw new Error(
-      `Scheduled timetable canonical compatibility failed: ${error instanceof Error ? error.message : String(error)}`,
+      `Scheduled timetable is incompatible with the canonical data: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
