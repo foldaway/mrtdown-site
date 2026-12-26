@@ -93,6 +93,7 @@ export function ArrivalServiceHeading({
   ];
   const combined = entries.length > 1;
   const sharedServiceGroup =
+    showDirection &&
     timing.serviceGroupId &&
     entries.every((item) => item.serviceGroupId === timing.serviceGroupId)
       ? timing.serviceGroupName
@@ -138,43 +139,45 @@ export function ArrivalServiceHeading({
       {hasDirection && (
         <p className="text-gray-600 text-xs dark:text-gray-400">
           <FormattedMessage
-            id="station.arrivals.towards_label"
-            defaultMessage="Towards"
-          />{' '}
-          {commonDestination ? (
-            <>
-              <ArrivalDestination timing={timing} />
-              {hasVia &&
-                entries.flatMap((item, index) =>
-                  directionViaId(item)
-                    ? [
-                        <span
-                          className="ms-4 inline-flex"
-                          key={arrivalMarkerKey(item)}
-                        >
-                          {' '}
-                          <MarkedText number={index + 1}>
-                            <ArrivalVia timing={item} />
-                          </MarkedText>
-                        </span>,
-                      ]
-                    : [],
-                )}
-            </>
-          ) : combined ? (
-            entries.map((item, index) => (
-              <span key={arrivalMarkerKey(item)}>
-                {index > 0 && ' '}
-                <span className={`${index > 0 ? 'ms-4' : ''} inline-flex`}>
-                  <MarkedText number={index + 1}>
-                    <ArrivalDirection timing={item} />
-                  </MarkedText>
-                </span>
-              </span>
-            ))
-          ) : (
-            <ArrivalDirection timing={timing} />
-          )}
+            id="station.arrivals.towards"
+            defaultMessage="Towards {station}"
+            values={{
+              station: commonDestination ? (
+                <>
+                  <ArrivalDestination timing={timing} />
+                  {hasVia &&
+                    entries.flatMap((item, index) =>
+                      directionViaId(item)
+                        ? [
+                            <span
+                              className="ms-4 inline-flex"
+                              key={arrivalMarkerKey(item)}
+                            >
+                              {' '}
+                              <MarkedText number={index + 1}>
+                                <ArrivalVia timing={item} />
+                              </MarkedText>
+                            </span>,
+                          ]
+                        : [],
+                    )}
+                </>
+              ) : combined ? (
+                entries.map((item, index) => (
+                  <span key={arrivalMarkerKey(item)}>
+                    {index > 0 && ' '}
+                    <span className={`${index > 0 ? 'ms-4' : ''} inline-flex`}>
+                      <MarkedText number={index + 1}>
+                        <ArrivalDirection timing={item} />
+                      </MarkedText>
+                    </span>
+                  </span>
+                ))
+              ) : (
+                <ArrivalDirection timing={timing} />
+              ),
+            }}
+          />
         </p>
       )}
     </div>

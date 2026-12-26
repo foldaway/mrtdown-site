@@ -147,6 +147,7 @@ export function StationGuide({
                             key={JSON.stringify([
                               key,
                               row.platformLabels,
+                              row.scheduledPlatformIds,
                               row.nextStopStationId,
                             ])}
                             lineColor={lineColors[lineId]}

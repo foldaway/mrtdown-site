@@ -409,7 +409,6 @@
   "station.arrivals.stale": "Muat semula gagal. Memaparkan respons terakhir; waktu mungkin sudah lapuk.",
   "station.arrivals.timetable_sources": "Sumber jadual",
   "station.arrivals.timetable_unavailable": "Jadual tidak tersedia",
-  "station.arrivals.towards_label": "Ke arah",
   "station.arrivals.towards": "ke arah {station}",
   "station.arrivals.via": "melalui {station}",
   "station.description.interchange": "Semak status langsung dan isu terkini untuk {stationHeading}, sebuah stesen pertukaran di {area} berhampiran {landmarks}.",

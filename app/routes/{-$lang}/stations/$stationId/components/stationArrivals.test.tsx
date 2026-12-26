@@ -348,8 +348,6 @@ describe('station guide arrival sources', () => {
           locale={locale}
           defaultLocale="en-SG"
           messages={{
-            'station.arrivals.towards_label':
-              locale === 'zh-Hans' ? '开往' : 'Towards',
             'station.arrivals.towards':
               locale === 'zh-Hans' ? '开往{station}' : 'towards {station}',
           }}
@@ -359,9 +357,50 @@ describe('station guide arrival sources', () => {
       );
       expect(html).toContain(`>${name}</p>`);
       expect(html).toContain(
-        `${locale === 'zh-Hans' ? '开往' : 'Towards'} <a href="/stations"`,
+        `${locale === 'zh-Hans' ? '开往' : 'towards '}<a href="/stations"`,
       );
     }
+  });
+
+  it('keeps branch names in report headings for shared service groups', () => {
+    const first = {
+      ...timing,
+      serviceName: { ...timing.serviceName, 'en-SG': 'Branch A' },
+      serviceGroupId: 'group',
+      serviceGroupName: { ...timing.serviceName, 'en-SG': 'Shared group' },
+    };
+    const second = {
+      ...timing,
+      serviceId: 'branch-b',
+      serviceName: { ...timing.serviceName, 'en-SG': 'Branch B' },
+      serviceGroupId: 'group',
+      serviceGroupName: first.serviceGroupName,
+    };
+    const html = renderToStaticMarkup(
+      <IntlProvider locale="en-SG" defaultLocale="en-SG">
+        <ArrivalServiceHeading
+          showDirection={false}
+          timing={first}
+          additionalTimings={[second]}
+        />
+      </IntlProvider>,
+    );
+    expect(html).toContain('Branch A');
+    expect(html).toContain('Branch B');
+    expect(html).not.toContain('Shared group');
+  });
+
+  it('lets the Tamil direction translation place the station before “towards”', () => {
+    const html = renderToStaticMarkup(
+      <IntlProvider
+        locale="ta"
+        defaultLocale="en-SG"
+        messages={{ 'station.arrivals.towards': '{station} நோக்கி' }}
+      >
+        <ArrivalServiceHeading timing={timing} />
+      </IntlProvider>,
+    );
+    expect(html.replace(/<[^>]*>/g, '')).toContain('Destination நோக்கி');
   });
 
   it('keeps distinct non-loop waypoints visible when services share a destination', () => {
@@ -1009,8 +1048,30 @@ describe('station guide arrival sources', () => {
       first.platformLabels,
       second.platformLabels,
     ]);
+    expect(
+      rows.map(({ scheduledPlatformIds }) => scheduledPlatformIds),
+    ).toEqual([
+      ['a', 'b'],
+      ['a', 'b'],
+    ]);
     expect(rows.map(({ members }) => members)).toHaveLength(2);
     expect(rows.every(({ members }) => members.length === 1)).toBe(true);
+  });
+
+  it('preserves scheduled platform identity across rows with the same next station', () => {
+    const states: ArrivalStates = {
+      [key]: { data: scheduled, status: 'ready' },
+    };
+
+    const rows = buildStationArrivalRows([timing, timing], states, null);
+
+    expect(rows.map(({ nextStopStationId }) => nextStopStationId)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(
+      rows.map(({ scheduledPlatformIds }) => scheduledPlatformIds),
+    ).toEqual([['a', 'b'], ['c']]);
   });
 
   it('pairs shared-platform destinations with timing markers', () => {

@@ -409,7 +409,6 @@
   "station.arrivals.stale": "புதுப்பிக்க முடியவில்லை. கடைசியாகப் பெற்ற தகவல் காட்டப்படுகிறது; நேரங்கள் காலாவதியாகியிருக்கலாம்.",
   "station.arrivals.timetable_sources": "கால அட்டவணையின் தரவு மூலங்கள்",
   "station.arrivals.timetable_unavailable": "கால அட்டவணை கிடைக்கவில்லை",
-  "station.arrivals.towards_label": "நோக்கி",
   "station.arrivals.towards": "{station} நோக்கி",
   "station.arrivals.via": "{station} வழியாக",
   "station.description.interchange": "{stationHeading} நேரடி நிலை மற்றும் சமீபத்திய சிக்கல்களைப் பார்க்கவும். இந்த மாற்று நிலையம் {area} பகுதியில் {landmarks} அருகில் உள்ளது.",

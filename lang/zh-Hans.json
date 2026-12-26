@@ -409,7 +409,6 @@
   "station.arrivals.stale": "刷新失败。显示上次获取的结果；时间可能已过时。",
   "station.arrivals.timetable_sources": "时刻表来源",
   "station.arrivals.timetable_unavailable": "时刻表不可用",
-  "station.arrivals.towards_label": "开往",
   "station.arrivals.towards": "开往{station}",
   "station.arrivals.via": "经{station}",
   "station.description.interchange": "查看{stationHeading}的实时运营状态和近期问题。该换乘站位于{area}，邻近{landmarks}。",

@@ -18,6 +18,7 @@ export type ArrivalSummaryMember = {
 export type StationArrivalRowModel = {
   members: ArrivalSummaryMember[];
   platformLabels: string[];
+  scheduledPlatformIds: string[];
   nextStopStationId?: string;
 };
 
@@ -191,6 +192,17 @@ export function buildStationArrivalRows(
           members.flatMap(({ arrivalTiming }) => arrivalTiming.platformLabels),
         ),
       ],
+      scheduledPlatformIds: [
+        ...new Set(
+          members.flatMap(({ arrivalState }) =>
+            arrivalState?.data?.source === 'scheduled'
+              ? arrivalState.data.timings.flatMap(({ platforms }) =>
+                  platforms.map(({ id }) => id),
+                )
+              : [],
+          ),
+        ),
+      ].sort(),
       nextStopStationId: nextStopStationId ?? undefined,
     }));
   });
