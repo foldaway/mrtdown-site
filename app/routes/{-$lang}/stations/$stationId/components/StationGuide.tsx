@@ -6,7 +6,7 @@ import { FormattedMessage } from 'react-intl';
 import { BetaBadge } from '~/components/BetaBadge';
 import type { Station } from '~/types';
 import { ArrivalReports } from './ArrivalReports';
-import { groupArrivalSummaries } from './groupArrivalSummaries';
+import { buildStationArrivalRows } from './groupArrivalSummaries';
 import { ServiceArrivalSummary } from './PlatformArrivalSummary';
 import { ExitSign } from './StationGuideSigns';
 import { StationLineFacts } from './StationLineFacts';
@@ -102,7 +102,7 @@ export function StationGuide({
               key={lineId}
               style={{ borderInlineStartColor: lineColors[lineId] }}
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pb-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-gray-200 border-b pb-1.5 dark:border-gray-700">
                 <h3
                   className="font-semibold text-gray-900 text-sm dark:text-gray-100"
                   id={`station-guide-line-${lineId}`}
@@ -125,9 +125,10 @@ export function StationGuide({
                   states={states}
                   onArrivalReported={refreshAfterReport}
                 >
-                  <ul className="divide-y divide-gray-200 border-gray-200 border-t dark:divide-gray-700 dark:border-gray-700">
-                    {groupArrivalSummaries(timings, states, now).map(
-                      (members) => {
+                  <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+                    {buildStationArrivalRows(timings, states, now).map(
+                      (row) => {
+                        const members = row.members;
                         const [first, ...sharedArrivals] = members;
                         const key = JSON.stringify(
                           members.map(({ arrivalTiming }) =>
@@ -138,19 +139,16 @@ export function StationGuide({
                             ),
                           ),
                         );
-                        const platformKey =
-                          first.arrivalState?.data?.source === 'scheduled'
-                            ? first.arrivalState.data.timings
-                                .flatMap((timing) =>
-                                  timing.platforms.map(({ id }) => id),
-                                )
-                                .sort()
-                            : [];
                         return (
                           <ServiceArrivalSummary
                             {...first}
                             sharedArrivals={sharedArrivals}
-                            key={JSON.stringify([key, platformKey])}
+                            rowPlatformLabels={row.platformLabels}
+                            key={JSON.stringify([
+                              key,
+                              row.platformLabels,
+                              row.nextStopStationId,
+                            ])}
                             lineColor={lineColors[lineId]}
                             now={now}
                           />

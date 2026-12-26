@@ -19,6 +19,7 @@ type ServiceArrivalSummaryProps = {
   arrivalState?: BranchArrivalState;
   sharedArrivals?: ArrivalSummaryMember[];
   showReports?: boolean;
+  rowPlatformLabels?: string[];
   lineColor: string;
   now: number | null;
 };
@@ -28,6 +29,7 @@ export function ServiceArrivalSummary({
   arrivalState,
   sharedArrivals = [],
   showReports = true,
+  rowPlatformLabels,
   lineColor,
   now,
 }: ServiceArrivalSummaryProps) {
@@ -77,7 +79,7 @@ export function ServiceArrivalSummary({
             ) : null
           }
           lineColor={lineColor}
-          platformLabels={arrivalTiming.platformLabels}
+          platformLabels={rowPlatformLabels ?? arrivalTiming.platformLabels}
           stackOnMobile={sharedArrivals.length > 0}
         >
           {data?.source === 'unavailable' ||

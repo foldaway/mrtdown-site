@@ -15,6 +15,12 @@ export type ArrivalSummaryMember = {
   showReports?: boolean;
 };
 
+export type StationArrivalRowModel = {
+  members: ArrivalSummaryMember[];
+  platformLabels: string[];
+  nextStopStationId?: string;
+};
+
 /** Compare visit order only within the same scheduled trip. */
 function scheduledVisitIndexes(
   visits: NonNullable<ArrivalTiming['loopVisits']>,
@@ -162,6 +168,32 @@ export function groupArrivalSummaries(
     }
   }
   return groups;
+}
+
+/** Materialize the data needed by one rendered platform and direction row. */
+export function buildStationArrivalRows(
+  timings: ArrivalTiming[],
+  states: ArrivalStates,
+  now: number | null,
+): StationArrivalRowModel[] {
+  return groupArrivalSummaries(timings, states, now).flatMap((group) => {
+    const membersByNextStop = new Map<string | null, ArrivalSummaryMember[]>();
+    for (const member of group) {
+      const nextStopId = member.arrivalTiming.nextStopStationId ?? null;
+      const members = membersByNextStop.get(nextStopId) ?? [];
+      members.push(member);
+      membersByNextStop.set(nextStopId, members);
+    }
+    return [...membersByNextStop].map(([nextStopStationId, members]) => ({
+      members,
+      platformLabels: [
+        ...new Set(
+          members.flatMap(({ arrivalTiming }) => arrivalTiming.platformLabels),
+        ),
+      ],
+      nextStopStationId: nextStopStationId ?? undefined,
+    }));
+  });
 }
 
 /** Shared services need no markers when each runs directly to one terminus. */

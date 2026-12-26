@@ -4,6 +4,8 @@ import type { Station } from '@mrtdown/core';
 export type StationArrivalBranch = {
   serviceId: string;
   lineId: string;
+  serviceGroupId?: string;
+  serviceGroupName?: Station['name'];
   serviceName: Station['name'];
   destinationStationId: string | null;
   destinationCode: string;
