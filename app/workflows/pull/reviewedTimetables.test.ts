@@ -1161,8 +1161,8 @@ describe('pull timetable admission', () => {
 
   it.each([
     ['topology', 'topology fingerprint'],
-    ['root hash', 'differs from root manifest'],
-    ['file set', 'files differ from root manifest'],
+    ['root hash', 'older @mrtdown/core schema'],
+    ['file set', 'files in archive.zip differ from manifest.json'],
     ['path', 'ordered path'],
     ['platform', 'boarding status'],
     ['date', 'inactive on 2026-10-24'],
