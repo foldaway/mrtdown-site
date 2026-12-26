@@ -71,12 +71,11 @@ export function ScheduledArrivalStatus({
         lineColor={lineColor}
         platformLabels={[
           ...new Set(
-            (
-              timings.length > 0
-                ? timings.flatMap(({ platforms }) =>
-                    platforms.map(({ label }) => label),
-                  )
-                : services.flatMap(({ platformLabels }) => platformLabels)
+            (timings.length > 0
+              ? timings.flatMap(({ platforms }) =>
+                  platforms.map(({ label }) => label),
+                )
+              : services.flatMap(({ platformLabels }) => platformLabels)
             ).filter((label) => label.trim().length > 0),
           ),
         ]}
