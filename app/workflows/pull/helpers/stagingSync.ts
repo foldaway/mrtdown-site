@@ -1084,6 +1084,8 @@ export async function syncServices(db: Db): Promise<void> {
         id: servicesNextTable.id,
         nextHash: servicesNextTable.hash,
         liveHash: servicesTable.hash,
+        nextGroupId: servicesNextTable.group_id,
+        liveGroupId: servicesTable.group_id,
         revisions: servicesNextTable.revisions,
       })
       .from(servicesNextTable)
@@ -1129,7 +1131,11 @@ export async function syncServices(db: Db): Promise<void> {
 
     const changedIds = rows
       .filter((row) => {
-        if (row.liveHash == null || row.liveHash !== row.nextHash) {
+        if (
+          row.liveHash == null ||
+          row.liveHash !== row.nextHash ||
+          row.liveGroupId !== row.nextGroupId
+        ) {
           return true;
         }
 
